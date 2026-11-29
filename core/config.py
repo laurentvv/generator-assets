@@ -111,7 +111,7 @@ def chercher_fichier_modele(nom: str) -> str:
 
 
 DEFAULT_LLM_MODEL = os.getenv("LLM_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, "LFM2.5-8B-A1B-Q6_K.gguf"))
-DEFAULT_SD_MODEL = os.getenv("SD_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, "flux1-dev-Q6_K.gguf"))
+DEFAULT_SD_MODEL = os.getenv("SD_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"))
 DEFAULT_CLIP_L = os.getenv("SD_CLIP_L_PATH", os.path.join(DEFAULT_MODEL_DIR, "clip_l.safetensors"))
 DEFAULT_T5XXL = os.getenv("SD_T5XXL_PATH", os.path.join(DEFAULT_MODEL_DIR, "t5xxl_fp16.safetensors"))
 DEFAULT_VAE = os.getenv("SD_VAE_PATH", os.path.join(DEFAULT_MODEL_DIR, "ae.safetensors"))
@@ -119,14 +119,14 @@ DEFAULT_VAE = os.getenv("SD_VAE_PATH", os.path.join(DEFAULT_MODEL_DIR, "ae.safet
 DEFAULT_CONTROLNET_POSE = os.getenv("SD_CONTROLNET_POSE_PATH", os.path.join(DEFAULT_MODEL_DIR, "controlnet_openpose_sdxl_xinsir.safetensors"))
 # ControlNet++ Union SDXL ProMax (Apache-2.0, openpose/depth/scribble/canny/normal/segment/tile/repaint)
 DEFAULT_CONTROLNET_UNION = os.getenv("SD_CONTROLNET_UNION_PATH", os.path.join(DEFAULT_MODEL_DIR, "controlnet_union_sdxl_promax.safetensors"))
-DEFAULT_SDXL_MODEL = os.getenv("SD_XL_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, "juggernautXL_ragnarok.safetensors"))
+DEFAULT_SDXL_MODEL = os.getenv("SD_XL_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"))
 
 # Qwen-Image-2.1 (7B DiT GGUF, Vulkan — support sd-cli #2032/#2035, master-908+).
 # ⚠️ Qwen RESEARCH license: personal / non-commercial use ONLY. The VAE is
 # dedicated (NOT interchangeable with Qwen-Image 1.0 nor Wan 2.2 — pinned doc
 # scratch/upstream_docs/sd-cli_qwen-image-21/). Validated recipe: MEMORY_BANK §1.39.
 DEFAULT_QWEN_IMAGE21_MODEL = os.getenv(
-    "QWEN_IMAGE21_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, "qwen-image-2.1-UC-Q8_0.gguf")
+    "QWEN_IMAGE21_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf")
 )
 DEFAULT_QWEN_IMAGE21_LLM = os.getenv(
     "QWEN_IMAGE21_LLM_PATH", os.path.join(DEFAULT_MODEL_DIR, "Qwen3VL-8B-Instruct-Q4_K_M.gguf")
@@ -141,7 +141,7 @@ DEFAULT_QWEN_IMAGE21_VAE = os.getenv(
 # schedule — the 8-step custom sigmas below (from the checkpoint's
 # model_index.json schedule); other schedules are not evaluated upstream.
 DEFAULT_QWEN_IMAGE21_TURBO_MODEL = os.getenv(
-    "QWEN_IMAGE21_TURBO_MODEL_PATH", r"C:\Modeles_LLM\Qwen-Image-2.1-Turbo-Q8_0.gguf"
+    "QWEN_IMAGE21_TURBO_MODEL_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
 )
 DEFAULT_QWEN_IMAGE21_LLM_VISION = os.getenv(
     "QWEN_IMAGE21_LLM_VISION_PATH",
@@ -156,16 +156,16 @@ QWEN_IMAGE21_TURBO_SIGMAS = "1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.70
 # 3.0 HDD: cold loads are disk-bound ~4-8 MB/s, see MEMORY_BANK lesson 10-11).
 # Env-overridable so the paths can move (e.g. to C: NVMe) without code edits.
 DEFAULT_MOSS_IMAGE_MODEL = os.getenv(
-    "MOSS_IMAGE_MODEL_PATH", r"D:\Modeles_LLM\MOSS-Image-SFT-Q8_0.gguf"
+    "MOSS_IMAGE_MODEL_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
 )
 DEFAULT_MOSS_IMAGE_LLM = os.getenv(
     "MOSS_IMAGE_LLM_PATH", r"D:\Modeles_LLM\Qwen3.5-9B-Q8_0.gguf"
 )
 DEFAULT_MOSS_IMAGE_VAE = os.getenv(
-    "MOSS_IMAGE_VAE_PATH", r"D:\Modeles_LLM\moss_image_vae_flux2.safetensors"
+    "MOSS_IMAGE_VAE_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
 )
 DEFAULT_MOSS_IMAGE_TOKENIZER = os.getenv(
-    "MOSS_IMAGE_TOKENIZER_PATH", r"D:\Modeles_LLM\moss_image_tokenizer.json"
+    "MOSS_IMAGE_TOKENIZER_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
 )
 # Distilled 4-step LoRA (lvladikov/MOSS-SFT-Distill-4step-LoRA, Apache-2.0, rank 64,
 # chk00030000, sha256 51fb026b verified vs upstream checkpoint_info.md) — USER VALIDATED
@@ -175,7 +175,7 @@ DEFAULT_MOSS_IMAGE_TOKENIZER = os.getenv(
 # Note: the model default above was briefly MOSS-Image-SFT-UD-Q4_K_XL.gguf (11-22 sweep
 # drift, never the validated base) — restored to the §1.45 Q8_0 on 2026-11-24.
 DEFAULT_MOSS_IMAGE_LORA = os.getenv(
-    "MOSS_IMAGE_LORA_PATH", r"D:\Modeles_LLM\moss-4step-lora\moss_sft_4step_rank_64_lora.safetensors"
+    "MOSS_IMAGE_LORA_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
 )
 
 # LFM3-Audio-2B text-to-speech (LiquidAI, arch `lfm3`, LFM Open License v1.0) —
