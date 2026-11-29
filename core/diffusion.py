@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 from PIL import Image
 from core.config import (
+    DEFAULT_CLIP_G,
     DEFAULT_CLIP_L,
     DEFAULT_FFMPEG,
     DEFAULT_H3_AUDIO_VAE,
@@ -35,6 +36,7 @@ from core.config import (
     DEFAULT_QWEN_IMAGE21_VAE,
     DEFAULT_SD_CLI,
     DEFAULT_SD_MODEL,
+    DEFAULT_SDXL_VAE,
     DEFAULT_T5XXL,
     DEFAULT_VAE,
     DEFAULT_VACE_T5XXL,
@@ -80,8 +82,23 @@ def est_modele_chroma(sd_model_path: str) -> bool:
     return "chroma" in nom
 
 
+_SDXL_GGUF_MARKERS = ("sdxl", "juggernaut", "xl-v9")
+
+
+def est_modele_sdxl_gguf(sd_model_path: str) -> bool:
+    """Detects a split SDXL GGUF checkpoint (UNet-only: needs separate TE/VAE weights).
+
+    sd-cli reads the real architecture from the GGUF metadata at load time; this
+    name-based routing only decides WHICH sd-cli flags to emit.
+    """
+    nom = os.path.basename(sd_model_path).lower()
+    return nom.endswith(".gguf") and any(marker in nom for marker in _SDXL_GGUF_MARKERS)
+
+
 def est_modele_flux(sd_model_path: str) -> bool:
     """Detects whether the given model is a Flux/Chroma DiT model (GGUF or name containing flux)."""
+    if est_modele_sdxl_gguf(sd_model_path):
+        return False
     nom = os.path.basename(sd_model_path).lower()
     return "flux" in nom or "chroma" in nom or nom.endswith(".gguf")
 
@@ -113,6 +130,8 @@ def generer_image_vulkan(
     sd_cli: str = DEFAULT_SD_CLI,
     sd_model: str = DEFAULT_SD_MODEL,
     clip_l: str = DEFAULT_CLIP_L,
+    clip_g: str = DEFAULT_CLIP_G,
+    sdxl_vae: str = DEFAULT_SDXL_VAE,
     t5xxl: str = DEFAULT_T5XXL,
     vae: str = DEFAULT_VAE,
     backend: str = DEFAULT_BACKEND,
@@ -183,11 +202,17 @@ def generer_image_vulkan(
     print(f"[{moteur_nom} - {mode_str}] Launching sd-cli ({width}x{height}, steps={steps}, cfg={cfg_effectif})...")
 
     stage_inputs: Dict[str, str] = {"sd_model": sd_model}
+    # Split SDXL GGUF (UNet-only, e.g. Juggernaut-XL-v9 Q8_0): separate TE/VAE weights.
+    is_sdxl_gguf = est_modele_sdxl_gguf(sd_model)
     if is_flux:
         stage_inputs["t5xxl"] = t5xxl
         stage_inputs["vae"] = vae
         if not is_chroma:
             stage_inputs["clip_l"] = clip_l
+    elif is_sdxl_gguf:
+        stage_inputs["clip_l"] = clip_l
+        stage_inputs["clip_g"] = clip_g
+        stage_inputs["sdxl_vae"] = sdxl_vae
 
     try:
         with stager_vers_nvme_temporaire(stage_inputs, prefix="_tmp_img_") as staged:
@@ -220,6 +245,26 @@ def generer_image_vulkan(
                     "--backend", backend,
                     "-v"
                 ])
+            elif is_sdxl_gguf:
+                # Split SDXL GGUF checkpoint: --diffusion-model + separate TE/VAE.
+                # Recipe validated 2026-11-29 (face_depth, MEMORY_BANK 1.7z), euler_a cfg 7.
+                commande = [
+                    sd_cli,
+                    "--diffusion-model", sd_model_eff,
+                    "--clip_l", staged["clip_l"],
+                    "--clip_g", staged["clip_g"],
+                    "--vae", staged["sdxl_vae"],
+                    "-p", prompt_final,
+                    "--steps", str(steps),
+                    "--cfg-scale", str(cfg_effectif),
+                    "--sampling-method", "euler_a",
+                    "-W", str(width),
+                    "-H", str(height),
+                    "-o", output_path,
+                    "-t", str(threads),
+                    "--backend", backend,
+                    "-v",
+                ]
             else:
                 # Monolithic SDXL or SD 1.5 checkpoint (.safetensors)
                 commande = [

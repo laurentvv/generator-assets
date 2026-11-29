@@ -120,6 +120,17 @@ DEFAULT_CONTROLNET_POSE = os.getenv("SD_CONTROLNET_POSE_PATH", os.path.join(DEFA
 # ControlNet++ Union SDXL ProMax (Apache-2.0, openpose/depth/scribble/canny/normal/segment/tile/repaint)
 DEFAULT_CONTROLNET_UNION = os.getenv("SD_CONTROLNET_UNION_PATH", os.path.join(DEFAULT_MODEL_DIR, "controlnet_union_sdxl_promax.safetensors"))
 DEFAULT_SDXL_MODEL = os.getenv("SD_XL_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"))
+# Split SDXL stack for GGUF checkpoints (a GGUF carries the UNet only: separate
+# TE/VAE weights are required). face_depth recipe validated 2026-11-29 (MEMORY_BANK 1.7z):
+# Juggernaut-XL-v9 Q8_0 + ControlNet++ Union ProMax depth.
+DEFAULT_CLIP_G = os.getenv("SD_CLIP_G_PATH", os.path.join(DEFAULT_MODEL_DIR, "clip_g.safetensors"))
+DEFAULT_SDXL_VAE = os.getenv("SD_SDXL_VAE_PATH", os.path.join(DEFAULT_MODEL_DIR, "sdxl_vae.safetensors"))
+DEFAULT_SDXL_GGUF = os.getenv("SD_SDXL_GGUF_PATH", os.path.join(DEFAULT_MODEL_DIR, "juggernaut-xl-v9-Q8_0.gguf"))
+# Face3D depth-pass assets (mediapipe FaceLandmarker + canonical 478-pt mesh), used by the
+# face_depth workflow. Both files auto-download on first run (see core/face_depth.py).
+DEFAULT_FACE3D_DIR = os.getenv("FACE3D_DIR", os.path.join(DEFAULT_MODEL_DIR, "face3d"))
+FACE3D_LANDMARKER_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+FACE3D_CANONICAL_URL = "https://raw.githubusercontent.com/yedp123/ComfyUI-Yedp-Face3D/main/assets/canonical_face.json"
 
 # Qwen-Image-2.1 (7B DiT GGUF, Vulkan — support sd-cli #2032/#2035, master-908+).
 # ⚠️ Qwen RESEARCH license: personal / non-commercial use ONLY. The VAE is
