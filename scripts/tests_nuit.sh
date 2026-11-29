@@ -1378,6 +1378,7 @@ leg_pixal3d_sv_1126() {
       run_leg ctrl_trellis081 \
         /c/trellis/trellis-cli.exe "$D/valeran_normal_in.png" \
         "$D/ctrl_trellis081_valeran.glb" \
+        --models /c/Modeles_LLM/trellis2-gguf \
         --res 1024 --seed 42 --require-gpu
     else
       log "[pixal3d_sv_1126] ④ skipped — VRAM not released (lesson 11-05); rerun the control alone on a clean machine before any machine-wide conclusion"
