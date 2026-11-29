@@ -231,6 +231,10 @@ exists.
 - Deliver the produced file paths (not just "it's done") + the seed used;
 - **Subjective rendering (music, voice, aesthetics): systematically submit for user
   listening/validation** before any industrialization;
+- **User-verdict deliverable = self-contained VALIDATION HTML page** (pattern:
+  `output/tests_nuit/build_validation_html_20261124.py` — base64 media, players,
+  ✅/❌/⚠️ verdict buttons + note, localStorage, copy-back recap), generated at test
+  end and opened in the browser + sound. A raw file path is NOT a validation deliverable;
 - Repository rule: a user-validated test becomes a workflow; a non-validated test is recorded in
   `docs/MEMORY_BANK.md` — never create a workflow for a non-validated recipe;
 - Operational pitfall encountered → record it in `docs/MEMORY_BANK.md` (section of the relevant
