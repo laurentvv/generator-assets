@@ -111,7 +111,7 @@ def chercher_fichier_modele(nom: str) -> str:
 
 
 DEFAULT_LLM_MODEL = os.getenv("LLM_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, "LFM2.5-8B-A1B-Q6_K.gguf"))
-DEFAULT_SD_MODEL = os.getenv("SD_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"))
+DEFAULT_SD_MODEL = os.getenv("SD_MODEL_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf"))
 DEFAULT_CLIP_L = os.getenv("SD_CLIP_L_PATH", chercher_fichier_modele("clip_l.safetensors"))
 DEFAULT_T5XXL = os.getenv("SD_T5XXL_PATH", os.path.join(DEFAULT_MODEL_DIR, "t5xxl_fp16.safetensors"))
 DEFAULT_VAE = os.getenv("SD_VAE_PATH", os.path.join(DEFAULT_MODEL_DIR, "ae.safetensors"))
@@ -119,7 +119,7 @@ DEFAULT_VAE = os.getenv("SD_VAE_PATH", os.path.join(DEFAULT_MODEL_DIR, "ae.safet
 DEFAULT_CONTROLNET_POSE = os.getenv("SD_CONTROLNET_POSE_PATH", chercher_fichier_modele("controlnet_openpose_sdxl_xinsir.safetensors"))
 # ControlNet++ Union SDXL ProMax (Apache-2.0, openpose/depth/scribble/canny/normal/segment/tile/repaint)
 DEFAULT_CONTROLNET_UNION = os.getenv("SD_CONTROLNET_UNION_PATH", chercher_fichier_modele("controlnet_union_sdxl_promax.safetensors"))
-DEFAULT_SDXL_MODEL = os.getenv("SD_XL_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"))
+DEFAULT_SDXL_MODEL = os.getenv("SD_XL_MODEL_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf"))
 # Split SDXL stack for GGUF checkpoints (a GGUF carries the UNet only: separate
 # TE/VAE weights are required). face_depth recipe validated 2026-11-29 (MEMORY_BANK 1.7z):
 # Juggernaut-XL-v9 Q8_0 + ControlNet++ Union ProMax depth.
