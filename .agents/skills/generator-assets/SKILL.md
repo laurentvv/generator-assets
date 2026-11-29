@@ -127,7 +127,7 @@ texel density, `-colonly` collision, validation checklist, MPFB/BlendKit pitfall
 
 **Validated pose/animation recipe (2026-09-26, MEMORY_BANK §1.29)**: `pose_control` now
 **REALLY** conditions generation on the skeleton via **ControlNet OpenPose SDXL xinsir**
-(`C:\Modeles_LLM\controlnet_openpose_sdxl_xinsir.safetensors`, 2.5 GB, `--control-strength 0.9`,
+(résolu par `chercher_fichier_modele` — fichier sur `D:\Modeles_LLM\` depuis le 29-11, 2,5 GB, `--control-strength 0.9`,
 upstream prerequisite PR #1752 present in our pinned binaries) — if the file is missing, automatic
 prompt-only fallback. For a **character animation** (multi-frame sprite): choreography of a GLB
 rig → COCO keypoints per frame (Blender headless, scripts `scripts/proto_anim_controlnet/`),
