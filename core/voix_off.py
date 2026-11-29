@@ -27,7 +27,7 @@ import os
 import re
 from typing import Any, Dict, Optional
 
-from core.config import DEFAULT_MODEL_DIR
+from core.config import DEFAULT_MODEL_DIR, chercher_fichier_modele
 from core.music_ai import (
     convertir_mp3,
     exporter_bed_lufs,
@@ -38,19 +38,21 @@ from core.music_ai import (
 from core.nvme_staging import stager_vers_nvme_temporaire
 from core.process import run_engine
 
-# GGUF package paths (overridable via environment variable).
+# GGUF package paths (overridable via environment variable). Defaults resolve
+# via chercher_fichier_modele (MODEL_DIRS, C: first) so the packages can live
+# on either tier.
 MODELE_QWEN3_TTS = os.getenv(
     "QWEN3_TTS_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "Qwen3-TTS-12Hz-1.7B-Base-GGUF",
-                 "qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf"),
+    chercher_fichier_modele(os.path.join("Qwen3-TTS-12Hz-1.7B-Base-GGUF",
+                                         "qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf")),
 )
 MODELE_QWEN3_ASR = os.getenv(
     "QWEN3_ASR_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "Qwen3-ASR-0.6B-GGUF", "qwen3-asr-0.6b-q8_0.gguf"),
+    chercher_fichier_modele(os.path.join("Qwen3-ASR-0.6B-GGUF", "qwen3-asr-0.6b-q8_0.gguf")),
 )
 MODELE_VOXCPM2 = os.getenv(
     "VOXCPM2_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "VoxCPM2-GGUF", "voxcpm2-q8_0.gguf"),
+    chercher_fichier_modele(os.path.join("VoxCPM2-GGUF", "voxcpm2-q8_0.gguf")),
 )
 MODELE_FISH = os.getenv(
     "FISH_S2PRO_MODEL",
@@ -58,13 +60,14 @@ MODELE_FISH = os.getenv(
 )
 MODELE_DRAMA3 = os.getenv(
     "DRAMA3_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "Drama-3-GGUF", "drama-3-backbone-8bit-experts-Q4_K_S.gguf"),
+    chercher_fichier_modele(os.path.join("Drama-3-GGUF", "drama-3-backbone-8bit-experts-Q4_K_S.gguf")),
 )
-# KittenTTS2 lives on the D: archive drive (C: cleanup policy 2026-10-21: test /
-# cold models off the NVMe). Slow cold load accepted by user decision.
+# KittenTTS2 default resolves via MODEL_DIRS (C: first) — the family lives on
+# the cold tier since the C: cleanup policy 2026-10-21; 11-29 triage may
+# remove it from disk entirely (re-downloadable from KittenML).
 MODELE_KITTEN2 = os.getenv(
     "KITTEN2_MODEL",
-    r"D:\Modeles_LLM\KittenTTS2-GGUF\kitten-tts2-20261021-q8_0.gguf",
+    chercher_fichier_modele(os.path.join("KittenTTS2-GGUF", "kitten-tts2-20261021-q8_0.gguf")),
 )
 
 MOTEURS: Dict[str, Dict[str, Any]] = {
