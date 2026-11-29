@@ -27,7 +27,7 @@ import os
 import re
 from typing import Any, Dict, Optional
 
-from core.config import DEFAULT_MODEL_DIR
+from core.config import DEFAULT_MODEL_DIR, chercher_fichier_modele
 from core.music_ai import (
     convertir_mp3,
     exporter_bed_lufs,
@@ -58,13 +58,14 @@ MODELE_FISH = os.getenv(
 )
 MODELE_DRAMA3 = os.getenv(
     "DRAMA3_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "Drama-3-GGUF", "drama-3-backbone-8bit-experts-Q4_K_S.gguf"),
+    chercher_fichier_modele(os.path.join("Drama-3-GGUF", "drama-3-backbone-8bit-experts-Q4_K_S.gguf")),
 )
-# KittenTTS2 lives on the D: archive drive (C: cleanup policy 2026-10-21: test /
-# cold models off the NVMe). Slow cold load accepted by user decision.
+# KittenTTS2 default resolves via MODEL_DIRS (C: first) — the family lives on
+# the cold tier since the C: cleanup policy 2026-10-21; 11-29 triage may
+# remove it from disk entirely (re-downloadable from KittenML).
 MODELE_KITTEN2 = os.getenv(
     "KITTEN2_MODEL",
-    r"D:\Modeles_LLM\KittenTTS2-GGUF\kitten-tts2-20261021-q8_0.gguf",
+    chercher_fichier_modele(os.path.join("KittenTTS2-GGUF", "kitten-tts2-20261021-q8_0.gguf")),
 )
 
 MOTEURS: Dict[str, Dict[str, Any]] = {

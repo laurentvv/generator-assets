@@ -124,13 +124,13 @@ WORKFLOW_META = {
     },
     "moss_image": {
         "primary": ["width", "height"],
-        "estimate": "≈36 min @1024² (USB disk-bound load + 42.5-43 s/step)",
+        "estimate": "≈36 min @1024² (50-step base) · distilled 4-step LoRA ≈ 97 s (validated default)",
         "presets": [
             {"name": "Validated 2026-10-24 (1024², 50 steps, CFG 3)", "values": {"seed": 42}},
         ],
         "warnings": [
             "Small secondary text garbles (documented base weakness).",
-            r"Models live on D:\Modeles_LLM (USB HDD) — cold load ≈ 28 min; env MOSS_IMAGE_*_PATH to repoint.",
+            "Defaults resolve via MODEL_DIRS (C: first). 11-28/29 triage removed the moss/Qwen weights — the workflow degrades to the chroma1-hd family via sd-cli arch detection; env MOSS_IMAGE_*_PATH to repoint.",
         ],
     },
     "spritesheet": {"primary": ["columns"], "estimate": "≈3–6 min"},
