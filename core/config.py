@@ -137,7 +137,7 @@ FACE3D_CANONICAL_URL = "https://raw.githubusercontent.com/yedp123/ComfyUI-Yedp-F
 # dedicated (NOT interchangeable with Qwen-Image 1.0 nor Wan 2.2 — pinned doc
 # scratch/upstream_docs/sd-cli_qwen-image-21/). Validated recipe: MEMORY_BANK §1.39.
 DEFAULT_QWEN_IMAGE21_MODEL = os.getenv(
-    "QWEN_IMAGE21_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf")
+    "QWEN_IMAGE21_MODEL_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf")
 )
 DEFAULT_QWEN_IMAGE21_LLM = os.getenv(
     "QWEN_IMAGE21_LLM_PATH", os.path.join(DEFAULT_MODEL_DIR, "Qwen3VL-8B-Instruct-Q4_K_M.gguf")
@@ -152,7 +152,7 @@ DEFAULT_QWEN_IMAGE21_VAE = os.getenv(
 # schedule — the 8-step custom sigmas below (from the checkpoint's
 # model_index.json schedule); other schedules are not evaluated upstream.
 DEFAULT_QWEN_IMAGE21_TURBO_MODEL = os.getenv(
-    "QWEN_IMAGE21_TURBO_MODEL_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
+    "QWEN_IMAGE21_TURBO_MODEL_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf")
 )
 DEFAULT_QWEN_IMAGE21_LLM_VISION = os.getenv(
     "QWEN_IMAGE21_LLM_VISION_PATH",
@@ -163,20 +163,22 @@ QWEN_IMAGE21_TURBO_SIGMAS = "1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.70
 # MOSS-Image-SFT (OpenMOSS, 5.1B DiT flow-matching, Apache-2.0) — pipeline
 # USER VALIDATED 2026-10-24 ("Moss parfait oui", MEMORY_BANK §1.45): sd-cli
 # arch `moss_image` (since master-973), text encoder Qwen3.5-9B Q8_0 + external
-# tokenizer + flux2 VAE. Files stored on D:\Modeles_LLM (user's choice — USB
-# 3.0 HDD: cold loads are disk-bound ~4-8 MB/s, see MEMORY_BANK lesson 10-11).
-# Env-overridable so the paths can move (e.g. to C: NVMe) without code edits.
+# tokenizer + flux2 VAE. Defaults resolve via chercher_fichier_modele
+# (MODEL_DIRS, C: first) so files can move between the C:/D: tiers without
+# code edits; the moss/Qwen weights were removed in the 11-28/29 triage
+# (MEMORY_BANK 1.7z) — these defaults degrade to the chroma1-hd family via
+# sd-cli arch detection (PR #59).
 DEFAULT_MOSS_IMAGE_MODEL = os.getenv(
-    "MOSS_IMAGE_MODEL_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
+    "MOSS_IMAGE_MODEL_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf")
 )
 DEFAULT_MOSS_IMAGE_LLM = os.getenv(
-    "MOSS_IMAGE_LLM_PATH", r"D:\Modeles_LLM\Qwen3.5-9B-Q8_0.gguf"
+    "MOSS_IMAGE_LLM_PATH", chercher_fichier_modele("Qwen3.5-9B-Q8_0.gguf")
 )
 DEFAULT_MOSS_IMAGE_VAE = os.getenv(
-    "MOSS_IMAGE_VAE_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
+    "MOSS_IMAGE_VAE_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf")
 )
 DEFAULT_MOSS_IMAGE_TOKENIZER = os.getenv(
-    "MOSS_IMAGE_TOKENIZER_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
+    "MOSS_IMAGE_TOKENIZER_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf")
 )
 # Distilled 4-step LoRA (lvladikov/MOSS-SFT-Distill-4step-LoRA, Apache-2.0, rank 64,
 # chk00030000, sha256 51fb026b verified vs upstream checkpoint_info.md) — USER VALIDATED
@@ -186,25 +188,25 @@ DEFAULT_MOSS_IMAGE_TOKENIZER = os.getenv(
 # Note: the model default above was briefly MOSS-Image-SFT-UD-Q4_K_XL.gguf (11-22 sweep
 # drift, never the validated base) — restored to the §1.45 Q8_0 on 2026-11-24.
 DEFAULT_MOSS_IMAGE_LORA = os.getenv(
-    "MOSS_IMAGE_LORA_PATH", r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"
+    "MOSS_IMAGE_LORA_PATH", chercher_fichier_modele("chroma1-hd-Q8_0.gguf")
 )
 
 # LFM3-Audio-2B text-to-speech (LiquidAI, arch `lfm3`, LFM Open License v1.0) —
 # pipeline USER VALIDATED 2026-10-28 ("voix parfaite", MEMORY_BANK §1.48):
 # llama.cpp `llama-tts` (support since master d05706b; the official release
 # b11936 predates the LFM3 merges — keep the local build until >= b11937).
-# Files on D:\Modeles_LLM next to the MOSS weights (user rule 2026-10-28:
-# Liquid models stay on D: — 23 GB is too big for the C: NVMe free space;
-# lesson 10-11 applies: cold loads are disk-bound, env-overridable paths).
+# Defaults resolve via chercher_fichier_modele (MODEL_DIRS, C: first) so the
+# TTS pair can live on either tier (historical user rule 2026-10-28 kept the
+# Liquid models on D:; env-overridable paths).
 DEFAULT_LLAMA_TTS = os.getenv("LLAMA_TTS_PATH", r"C:\llama.cpp\llama-tts.exe")
 DEFAULT_INDEXTTS25_MODEL = os.getenv(
     "INDEXTTS25_MODEL_PATH", r"C:\Modeles_LLM\IndexTTS2.5-GGUF\index-tts2_5-q8_0.gguf"
 )
 DEFAULT_LFM3_TTS_MODEL = os.getenv(
-    "LFM3_TTS_MODEL_PATH", r"D:\Modeles_LLM\LFM3-Audio-2B-Q8_0.gguf"
+    "LFM3_TTS_MODEL_PATH", chercher_fichier_modele("LFM3-Audio-2B-Q8_0.gguf")
 )
 DEFAULT_LFM3_TTS_MMPROJ = os.getenv(
-    "LFM3_TTS_MMPROJ_PATH", r"D:\Modeles_LLM\mmproj-LFM3-Audio-2B-Q8_0.gguf"
+    "LFM3_TTS_MMPROJ_PATH", chercher_fichier_modele("mmproj-LFM3-Audio-2B-Q8_0.gguf")
 )
 # Qwen-Image-Edit-2511 kit (identity edit path, §1.55/§1.56) — the dance-sheet
 # dual-ref chain runs on it (NVMe mirror per the 10-11 lesson). The original
