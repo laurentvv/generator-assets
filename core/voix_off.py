@@ -38,19 +38,21 @@ from core.music_ai import (
 from core.nvme_staging import stager_vers_nvme_temporaire
 from core.process import run_engine
 
-# GGUF package paths (overridable via environment variable).
+# GGUF package paths (overridable via environment variable). Defaults resolve
+# via chercher_fichier_modele (MODEL_DIRS, C: first) so the packages can live
+# on either tier.
 MODELE_QWEN3_TTS = os.getenv(
     "QWEN3_TTS_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "Qwen3-TTS-12Hz-1.7B-Base-GGUF",
-                 "qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf"),
+    chercher_fichier_modele(os.path.join("Qwen3-TTS-12Hz-1.7B-Base-GGUF",
+                                         "qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf")),
 )
 MODELE_QWEN3_ASR = os.getenv(
     "QWEN3_ASR_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "Qwen3-ASR-0.6B-GGUF", "qwen3-asr-0.6b-q8_0.gguf"),
+    chercher_fichier_modele(os.path.join("Qwen3-ASR-0.6B-GGUF", "qwen3-asr-0.6b-q8_0.gguf")),
 )
 MODELE_VOXCPM2 = os.getenv(
     "VOXCPM2_MODEL",
-    os.path.join(DEFAULT_MODEL_DIR, "VoxCPM2-GGUF", "voxcpm2-q8_0.gguf"),
+    chercher_fichier_modele(os.path.join("VoxCPM2-GGUF", "voxcpm2-q8_0.gguf")),
 )
 MODELE_FISH = os.getenv(
     "FISH_S2PRO_MODEL",
