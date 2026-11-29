@@ -12,7 +12,7 @@
   • Humanoid 3D Characters & Outfits: character3d, character_makeup, makehuman_clothes, outfit, pose_control, rpg_portrait
   • 2D Sprites, Tiles & UI         : generate, qwen_image, moss_image, spritesheet, autotile_pack, tileable, pixelart, variations, ui_9slice, rembg
   • Audio, Voice, VFX & Video      : sfx, audio_ambience, music_bg, voix_off, voix_perso, lfm3_tts, voix_conversion, chanson, musique_adn, musique_essence, acestep_cover, audio_repaint, retrait_voix, audio_upscale, audio_restaure, tts_dialogue, vfx_flipbook, anim_loop, rife_interp, video, video_vace, video_multishot, video_s2v, h3_ref2va, monoplan_ia, open_water
-  • Style Consistency & Utilities  : ip_adapter, ocr_image, upscale, batch
+  • Style Consistency & Utilities  : ip_adapter, face_depth, ocr_image, upscale, batch
   • Craft Suite (headless Rust apps): miniature, carte_fin, icone_jeu, titre_anime, prepa_i2v, filigrane_batch, doc_texte, classeur_donnees, rapport_deck, planche_pdf, maquette_ui, photo_develop, son_convertir, ocr_pdf, projet_montage
 ```
 
@@ -421,6 +421,17 @@ This workflow turns a 2D portrait into a complete 3D character for Godot 4 and B
 | *Cycles render with Subsurface Scattering* | *Marc Novice 2048² hm08 UV texture* | *2048² cold grey-wind complexion texture* |
 * **Deployment**:
   - Installs skin assets automatically into `%APPDATA%/Blender Foundation/Blender/5.2/mpfb/data/skins/<skin_name>/` and syncs them with Godot asset targets.
+
+---
+
+#### 2.9. `face_depth` — Face-Locked Portrait via mediapipe Depth Pass
+* **What it does**: from ONE reference portrait, detects the 478-pt facial landmarks (mediapipe FaceLandmarker, TFLite **CPU**, zero PyTorch), fits the canonical 852-triangle face mesh, rasterizes **depth / normal** passes (frame-relative + close-up full-frame face at 70% canvas), then re-renders any prompt through sd-cli **ControlNet++ Union SDXL ProMax** (`--control-type depth|normal`) on the split SDXL GGUF stack (Juggernaut-XL-v9 Q8_0 + clip_l/clip_g/sdxl_vae). The depth pass imposes the reference face pose AND close-up framing on the generation — the validated fix for the "small faces melt" failure mode (faces under ~20% of frame width) and sprite-sheet face drift. Technique ported from `yedp123/ComfyUI-Yedp-Face3D` (MIT), USER VALIDATED 2026-11-29 (A/B seed 42: depth leg = imposed 3/4 close-up vs frontal prompt-only baseline; MEMORY_BANK 1.7z).
+* **Process**: (1) auto-download the two light assets (`face_landmarker.task`, `canonical_face.json`) into `C:/Modeles_LLM/face3d/` (env `FACE3D_DIR`) -> (2) landmark detection (confidence fallback 0.5->0.2->0.05; explicit error on no-face, e.g. overly stylized references) -> (3) pass rasterization (~15 s CPU, clip +/-2 sigma ear z-jumps, neutral 0.5 feathered background, adaptive blur sigma) -> (4) GPU leg 1024^2 25 steps euler_a cfg 7 (~90 s) -> (5) A/B sheet (reference | conditioned).
+* **Inputs**: `-i, --input` (reference portrait, REQUIRED), `-p, --prompt` (new-style prompt, REQUIRED unless `--passes-only`), `--control-pass` (`closeup_depth` default | `depth` | `normal` | `closeup_normal`), `--render-strength` (0.85), `--render-steps` (25), `--face-frac` (0.7), `--passes-only` (CPU stage only), `--seed` (42).
+* **Engines**: mediapipe TFLite CPU + sd-cli Vulkan (split SDXL GGUF branch of `generer_image_vulkan`, `est_modele_sdxl_gguf` routing).
+* **Outputs**: `<name>_face_depth.png`, `<name>_ab_sheet.png`, passes + landmark overlay in `<output_dir>/<slug>_passes/` (all PNGs 3-channel: sd-cli refuses 1-channel control images).
+* **Known limits**: dark edge borders inherited from the closeup ramp margin (tighten `--face-frac`); mild face artifacts at strength 0.85; overly stylized / profile references may not detect (Alaric case).
+* **Consumers**: novel2video-ai (Elian close-ups), sprite-gen identity anchoring.
 
 ---
 

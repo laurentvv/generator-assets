@@ -120,7 +120,10 @@ texel density, `-colonly` collision, validation checklist, MPFB/BlendKit pitfall
 | Modular quad MakeHuman clothing from a theme | `makehuman_clothes` |
 | Recolor/retexture of an existing character's wardrobe | `outfit` |
 | OpenPose-guided sprite (real ControlNet, validated 26/09) + rigged Godot scene | `pose_control` |
+| Face-locked portrait: new style with the reference face's pose + close-up framing (mediapipe depth pass, USER VALIDATED 29-11) | `face_depth` |
 | Multi-emotion portrait gallery for RPG dialogs | `rpg_portrait` |
+
+**Validated face-depth recipe (2026-11-29, MEMORY_BANK 1.7z)**: `face_depth` conditions generation on a mediapipe-rasterized depth pass of a reference face via **ControlNet++ Union SDXL ProMax** (`--control-type depth`, strength 0.85, Juggernaut-XL-v9 Q8_0 split GGUF + clip_l/clip_g/sdxl_vae). Prefer the default `closeup_depth` pass (full-frame face at 70% canvas) — it is the validated fix for the small-face melt failure mode; `depth` (frame-relative) under-conditions small faces. Split SDXL GGUF checkpoints now route through their own `generer_image_vulkan` branch (`est_modele_sdxl_gguf`) instead of the Flux branch.
 
 **Validated pose/animation recipe (2026-09-26, MEMORY_BANK §1.29)**: `pose_control` now
 **REALLY** conditions generation on the skeleton via **ControlNet OpenPose SDXL xinsir**
