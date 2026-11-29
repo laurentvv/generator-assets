@@ -313,7 +313,7 @@
   ],
   "clip_l",
   "_StoreAction",
-  "'C:/Modeles_LLM/clip_l.safetensors'",
+  "'D:/Modeles_LLM/clip_l.safetensors'",
   null,
   null,
   null
@@ -363,6 +363,22 @@
   "_StoreAction",
   "None",
   null,
+  null,
+  null
+ ],
+ [
+  [
+   "--control-pass"
+  ],
+  "control_pass",
+  "_StoreAction",
+  "'closeup_depth'",
+  [
+   "closeup_depth",
+   "closeup_normal",
+   "depth",
+   "normal"
+  ],
   null,
   null
  ],
@@ -679,6 +695,17 @@
   null,
   null,
   null
+ ],
+ [
+  [
+   "--face-frac"
+  ],
+  "face_frac",
+  "_StoreAction",
+  "0.7",
+  null,
+  null,
+  "float"
  ],
  [
   [
@@ -1787,6 +1814,17 @@
  ],
  [
   [
+   "--passes-only"
+  ],
+  "passes_only",
+  "_StoreTrueAction",
+  "False",
+  null,
+  0,
+  null
+ ],
+ [
+  [
    "--pbr-engine"
   ],
   "pbr_engine",
@@ -2047,6 +2085,28 @@
  ],
  [
   [
+   "--render-steps"
+  ],
+  "render_steps",
+  "_StoreAction",
+  "25",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
+   "--render-strength"
+  ],
+  "render_strength",
+  "_StoreAction",
+  "0.85",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
    "--repaint-end"
   ],
   "repaint_end",
@@ -2292,7 +2352,7 @@
   ],
   "sd_model",
   "_StoreAction",
-  "'C:/Modeles_LLM/flux1-dev-Q6_K.gguf'",
+  "'D:/Modeles_LLM/chroma1-hd-Q8_0.gguf'",
   null,
   null,
   null

@@ -30,7 +30,8 @@ from core.pose_ops import dessiner_squelette_openpose
 DOSSIER = os.path.join("output", "test_anim_controlnet")
 CHEMIN_POINTS = os.path.join(DOSSIER, "points_run.json")
 SDXL = r"C:/Modeles_LLM/juggernautXL_ragnarok.safetensors"
-CONTROLNET = r"C:/Modeles_LLM/controlnet_openpose_sdxl_xinsir.safetensors"
+from core.config import chercher_fichier_modele
+CONTROLNET = chercher_fichier_modele("controlnet_openpose_sdxl_xinsir.safetensors")
 IP_ADAPTER = r"C:/Modeles_LLM/ip-adapter-plus_sdxl_vit-h.safetensors"
 CLIP_VISION = r"C:/Modeles_LLM/clip_vision_h.safetensors"
 PROMPT = ("fantasy knight in shining steel plate armor, running, dynamic action, "

@@ -112,14 +112,25 @@ def chercher_fichier_modele(nom: str) -> str:
 
 DEFAULT_LLM_MODEL = os.getenv("LLM_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, "LFM2.5-8B-A1B-Q6_K.gguf"))
 DEFAULT_SD_MODEL = os.getenv("SD_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"))
-DEFAULT_CLIP_L = os.getenv("SD_CLIP_L_PATH", os.path.join(DEFAULT_MODEL_DIR, "clip_l.safetensors"))
+DEFAULT_CLIP_L = os.getenv("SD_CLIP_L_PATH", chercher_fichier_modele("clip_l.safetensors"))
 DEFAULT_T5XXL = os.getenv("SD_T5XXL_PATH", os.path.join(DEFAULT_MODEL_DIR, "t5xxl_fp16.safetensors"))
 DEFAULT_VAE = os.getenv("SD_VAE_PATH", os.path.join(DEFAULT_MODEL_DIR, "ae.safetensors"))
 # ControlNet OpenPose SDXL (validated recipe 2026-09-26, MEMORY_BANK §1.29: juggernautXL + xinsir)
-DEFAULT_CONTROLNET_POSE = os.getenv("SD_CONTROLNET_POSE_PATH", os.path.join(DEFAULT_MODEL_DIR, "controlnet_openpose_sdxl_xinsir.safetensors"))
+DEFAULT_CONTROLNET_POSE = os.getenv("SD_CONTROLNET_POSE_PATH", chercher_fichier_modele("controlnet_openpose_sdxl_xinsir.safetensors"))
 # ControlNet++ Union SDXL ProMax (Apache-2.0, openpose/depth/scribble/canny/normal/segment/tile/repaint)
-DEFAULT_CONTROLNET_UNION = os.getenv("SD_CONTROLNET_UNION_PATH", os.path.join(DEFAULT_MODEL_DIR, "controlnet_union_sdxl_promax.safetensors"))
+DEFAULT_CONTROLNET_UNION = os.getenv("SD_CONTROLNET_UNION_PATH", chercher_fichier_modele("controlnet_union_sdxl_promax.safetensors"))
 DEFAULT_SDXL_MODEL = os.getenv("SD_XL_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, r"D:\Modeles_LLM\chroma1-hd-Q8_0.gguf"))
+# Split SDXL stack for GGUF checkpoints (a GGUF carries the UNet only: separate
+# TE/VAE weights are required). face_depth recipe validated 2026-11-29 (MEMORY_BANK 1.7z):
+# Juggernaut-XL-v9 Q8_0 + ControlNet++ Union ProMax depth.
+DEFAULT_CLIP_G = os.getenv("SD_CLIP_G_PATH", chercher_fichier_modele("clip_g.safetensors"))
+DEFAULT_SDXL_VAE = os.getenv("SD_SDXL_VAE_PATH", chercher_fichier_modele("sdxl_vae.safetensors"))
+DEFAULT_SDXL_GGUF = os.getenv("SD_SDXL_GGUF_PATH", chercher_fichier_modele("juggernaut-xl-v9-Q8_0.gguf"))
+# Face3D depth-pass assets (mediapipe FaceLandmarker + canonical 478-pt mesh), used by the
+# face_depth workflow. Both files auto-download on first run (see core/face_depth.py).
+DEFAULT_FACE3D_DIR = os.getenv("FACE3D_DIR", os.path.join(DEFAULT_MODEL_DIR, "face3d"))
+FACE3D_LANDMARKER_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+FACE3D_CANONICAL_URL = "https://raw.githubusercontent.com/yedp123/ComfyUI-Yedp-Face3D/main/assets/canonical_face.json"
 
 # Qwen-Image-2.1 (7B DiT GGUF, Vulkan — support sd-cli #2032/#2035, master-908+).
 # ⚠️ Qwen RESEARCH license: personal / non-commercial use ONLY. The VAE is
@@ -1006,6 +1017,11 @@ _WORKFLOW_LICENCE_MAP: dict[str, tuple[str, str, Optional[str]]] = {
         "Use --workflow moss_image (Apache-2.0) or Chroma1-HD for commercial output",
     ),
     "pose_control": (LICENCE_COMMERCIAL, "SDXL OpenRAIL++ + xinsir ControlNet", None),
+    "face_depth": (
+        LICENCE_CONDITIONNELLE,
+        "Apache-2.0 (mediapipe FaceLandmarker) + MIT (canonical face mesh) + Apache-2.0 (ControlNet++ Union ProMax); Juggernaut-XL-v9 GGUF mirror terms to verify",
+        None,
+    ),
     "chanson": (LICENCE_COMMERCIAL, "MIT (ACE-Step 1.5)", None),
     "musique_adn": (LICENCE_COMMERCIAL, "MIT (ACE-Step 1.5)", None),
     "musique_essence": (LICENCE_COMMERCIAL, "MIT (ACE-Step 1.5)", None),
