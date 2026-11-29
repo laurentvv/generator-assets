@@ -32,7 +32,6 @@ DOSSIER_LORAS = os.path.join(DOSSIER_MODELES, "loras")
 # (VAE fp16, ~335 MB) is identical between FLUX.1-schnell and dev (Apache/MIT).
 # SDXL Juggernaut (Civitai, login required) remains a manual download.
 IMAGE_BASE_URLS = {
-    "flux1-dev-Q6_K.gguf": "https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q6_K.gguf",
     "clip_l.safetensors": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors",
     "t5xxl_fp16.safetensors": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp16.safetensors",
     "ae.safetensors": "https://huggingface.co/alisher123/Flux1-dev-vae/resolve/main/ae.safetensors",
