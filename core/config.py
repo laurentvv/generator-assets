@@ -1017,6 +1017,11 @@ _WORKFLOW_LICENCE_MAP: dict[str, tuple[str, str, Optional[str]]] = {
         "Use --workflow moss_image (Apache-2.0) or Chroma1-HD for commercial output",
     ),
     "pose_control": (LICENCE_COMMERCIAL, "SDXL OpenRAIL++ + xinsir ControlNet", None),
+    "face_depth": (
+        LICENCE_CONDITIONNELLE,
+        "Apache-2.0 (mediapipe FaceLandmarker) + MIT (canonical face mesh) + Apache-2.0 (ControlNet++ Union ProMax); Juggernaut-XL-v9 GGUF mirror terms to verify",
+        None,
+    ),
     "chanson": (LICENCE_COMMERCIAL, "MIT (ACE-Step 1.5)", None),
     "musique_adn": (LICENCE_COMMERCIAL, "MIT (ACE-Step 1.5)", None),
     "musique_essence": (LICENCE_COMMERCIAL, "MIT (ACE-Step 1.5)", None),

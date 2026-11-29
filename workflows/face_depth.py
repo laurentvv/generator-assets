@@ -86,7 +86,10 @@ class FaceDepthWorkflow(BaseWorkflow):
         if params.get("passes_only"):
             return {"passes": passes, "output_dir": output_dir}
 
-        seed = int(params.get("seed", 42))
+        # The shared parser always transmits --seed (-1 = unset): fall back to the
+        # validated recipe seed instead of passing a random seed to sd-cli.
+        seed = int(params.get("seed", -1))
+        seed = 42 if seed < 0 else seed
         steps = int(params.get("render_steps") or 25)
         size = 1024  # validated recipe resolution
         output_path = os.path.join(output_dir, f"{slug}_face_depth.png")
@@ -97,7 +100,7 @@ class FaceDepthWorkflow(BaseWorkflow):
             control_image=control_image,
             control_net=os.environ.get("SD_CONTROLNET_UNION_PATH", DEFAULT_CONTROLNET_UNION),
             control_strength=float(params.get("render_strength") or 0.85),
-            control_type="depth",
+            control_type="normal" if control_pass.endswith("normal") else "depth",
             width=size,
             height=size,
             steps=steps,

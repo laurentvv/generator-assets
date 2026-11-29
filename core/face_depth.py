@@ -208,7 +208,8 @@ def depth_to_normal(depth: np.ndarray, strength: float = 2.0) -> np.ndarray:
     nx, ny, nz = -grad_x * strength, -grad_y * strength, np.ones_like(depth)
     norm = np.sqrt(nx ** 2 + ny ** 2 + nz ** 2) + 1e-6
     normal = np.stack([nx / norm, ny / norm, nz / norm], axis=-1)
-    return ((normal * 0.5 + 0.5) * 255).astype(np.uint8)
+    image = ((normal * 0.5 + 0.5) * 255).astype(np.uint8)
+    return image[..., ::-1]  # RGB -> BGR so cv2.imwrite keeps nx in the Red channel
 
 
 def _to_uint8_grayscale(field: np.ndarray) -> np.ndarray:

@@ -26,7 +26,7 @@ WORKFLOW_FAMILY = {
     "generate": "images", "qwen_image": "images", "moss_image": "images", "spritesheet": "images",
     "autotile_pack": "images", "tileable": "images", "pixelart": "images",
     "variations": "images", "ui_9slice": "images", "rembg": "images",
-    "rpg_portrait": "images", "ip_adapter": "images",
+    "rpg_portrait": "images", "ip_adapter": "images", "face_depth": "images",
     "miniature": "images", "carte_fin": "images", "icone_jeu": "images",
     "titre_anime": "images", "planche_pdf": "images", "maquette_ui": "images",
     "doc_texte": "utils", "classeur_donnees": "utils", "photo_develop": "utils",
