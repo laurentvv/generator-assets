@@ -1445,6 +1445,7 @@ rapport() {
       [ "$id" = "indextts25_en_tts" ]   && [ -f "$OUT/indextts25_en_tts/indextts25_en_tts.wav" ] && ev="indextts25_en_tts.wav — listening verdict + RTF datapoint (synth ref)"
       [ "$id" = "indextts25_en_clone" ] && [ -f "$OUT/indextts25_en_clone/indextts25_en_clone.wav" ] && ev="indextts25_en_clone.wav — timbre vs ref_voix_laurent.wav + A/B vs en_tts (same text/seed)"
       [ "$id" = "indextts25_fr_probe" ] && ev="expected-FAIL datapoint (fr outside the spec languages) — wav if generated"
+      [ "$id" = "sprite_orbit_a2_56f" ] && [ -f "$REPO/output/tests_sprite_orbit/VALIDATION_sprite_orbit_a2_20261201.html" ] && ev="page VALIDATION_sprite_orbit_a2_20261201.html — USER VERDICT (face clean during the turn? orbit held at 56f?)"
       [ "$id" = "dance_sheet_workflow" ] && ev="output/dance_workflow_nuit_2048.png + _4.0s_1080p.mp4 + _grille_identite.png — §6 real-path closure of the workflow port (chain validated 11-20 via machine-local scripts)"
       [ "$id" = "llama_b12590_smoke" ]   && [ -s "$OUT/llama_b12590_smoke/ts.txt" ] && ev="ts.txt — generation t/s vs band 181-217 (b12590 installed 11-20, smoke was deferred)"
       [ "$id" = "sam_vulkan_v095" ]      && [ -f "$OUT/sam_vulkan_v095/target.wav" ] && ev="target.wav + residual.wav — SAM on Vulkan v0.9.5 (version-bound retest, rule 11-05)"
@@ -1470,9 +1471,81 @@ if [ ! -f "$QUEUE" ]; then
   printf '# Overnight test queue (one id per line)\n# acestep90_12s | sam_vulkan_retest | sam_cpu_929 | wan_i2v_929 | vace_knight | ltx33_929 | h3_turbo_929 | monoplan65_929 | lightx2v_vace\n' > "$QUEUE"
 fi
 
+leg_sprite_orbit_a2_56f() {
+  local DIR="$OUT/sprite_orbit_a2_56f"
+  mkdir -p "$DIR"
+  # precondition: fl2va on C: (11 420 663 904 B) — resume-safe download if absent;
+  # 11-30 placement rule: measure C: free space BEFORE an 11.4 GB download
+  run_leg sprite_orbit_a2_pre bash -c '
+    FREE_GB=$(df -BG /c | awk "NR==2 {print \$4}" | tr -d G)
+    if [ "${FREE_GB:-0}" -lt 15 ]; then echo "C: only ${FREE_GB} GB free - 11.4 GB download refused (rule 11-30)"; exit 1; fi
+    F="C:/Modeles_LLM/minimax_h3_fl2va_pruned-Q4_K_M.gguf"
+    if [ -f "$F" ] && [ "$(stat -c%s "$F")" -eq 11420663904 ]; then echo "fl2va staged OK"; exit 0; fi
+    uv run --project "C:/GIT/generator-assets" python "C:/GIT/generator-assets/scripts/telecharger_gros_fichier_parallele.py"       "https://huggingface.co/leejet/MiniMax-H3-GGUF/resolve/main/minimax_h3_fl2va_pruned-Q4_K_M.gguf" "$F"
+  '
+  # staged-input guard (pixal3d review pattern): fail loudly, not via a confusing
+  # sd-cli error, if the portrait is ever cleaned
+  if [ ! -f "$REPO/output/tests_sprite_orbit/portrait_sdxl_v2.png" ]; then
+    log "[sprite_orbit_a2_56f] portrait_sdxl_v2.png missing - skip"
+    return 0
+  fi
+  # generation: 56f non-turbo 20 steps, init=end, seed 42 (~40-50 min)
+  local PROMPT="The video shows a standing young fantasy adventurer in shining blue armor with an orange cape, full body visible and centered on a constant plain light gray studio backdrop. The camera performs one slow smooth constant-speed orbit, completing a FULL 360 DEGREE REVOLUTION around the standing character and returning exactly to the starting frontal view at the end; the character stays planted in place with subtle idle breathing and slight cape sway, framing identical throughout. Even soft studio lighting, the light gray backdrop stays perfectly constant with no brightness change during the whole video, the face stays sharp and clean during the entire rotation. A quiet studio room tone."
+  run_leg sprite_orbit_a2_gen "$SD" -M vid_gen     --diffusion-model "$MODELES/minimax_h3_fl2va_pruned-Q4_K_M.gguf"     --vae "$MODELES/minimax_h3_video_vae_fp16.safetensors"     --audio-vae "$MODELES/minimax_h3_audio_vae_fp32.safetensors"     --llm "$MODELES/qwen3vl_32b_minimax_h3-Q2_K_M.gguf"     --init-img "$REPO/output/tests_sprite_orbit/portrait_sdxl_v2.png"     --end-img "$REPO/output/tests_sprite_orbit/portrait_sdxl_v2.png"     -p "$PROMPT"     --cfg-scale 1.0 --steps 20     -W 512 -H 512 --fps 24 --video-frames 56 --seed 42     --diffusion-fa --offload-to-cpu --rng cpu     --max-vram 10 --backend "diffusion=vulkan0,te=cpu,vae=cpu" -t 16     -o "$DIR/orbit_loop_a2_56f.webm"
+  # post-processing, GATED on gen DONE (review finding 4): a failed generation
+  # must not earn a post marker with empty outputs. Analysis steps are best-effort
+  # (|| true): a QA gate fail must not erase the morning deliverables.
+  # MORNING RETRY NOTE: delete orbit_sprites_a2/ AND the post DONE marker before
+  # re-running (gif_export auto-suffixes to _1/_2 which the builder would miss).
+  if [ -f "$OUT/sprite_orbit_a2_gen/DONE" ]; then
+    run_leg sprite_orbit_a2_post bash -c '
+      DIR="'"$OUT"'/sprite_orbit_a2_56f"
+      REPO="'"$REPO"'"
+      SO="$REPO/output/tests_sprite_orbit"
+      mkdir -p "$DIR/frames_raw" "$DIR/alpha"
+      [ -f "$DIR/orbit_loop_a2_56f.webm" ] || { echo "webm missing"; exit 1; }
+      /c/ffmpeg/dist/bin/ffmpeg.exe -y -loglevel error -i "$DIR/orbit_loop_a2_56f.webm" "$DIR/frames_raw/frame_%04d.png"
+      ls "$DIR/frames_raw" | wc -l
+      uv run --project "$REPO" python "$SO/extraire_alpha_fond_gris.py" "$DIR/frames_raw" "$DIR/alpha"
+      cd "$REPO" && uv run python main.py -w gif_export -i "$DIR/alpha" --fps 24 --width 512         --sprite-sheet --columns 8 -d "$SO" -o orbit_sprites_a2
+      uv run --no-project python -I "$SO/build_validation_orbit.py"         --portrait "$SO/portrait_sdxl_v2.png" --run-dir "$SO/orbit_sprites_a2"         --columns 8 --frames 56 --alpha-dir "$DIR/alpha"         --out VALIDATION_sprite_orbit_a2_20261201.html         --timings "A2 : FL2VA NON-TURBO 20 steps 56f (grille 17k+5), init=end portrait SDXL v2, seed 42, prompt orbital renforcé + verrou visage — candidat racine contre la fonte de visage du turbo 8-step"
+    '
+  else
+    log "[sprite_orbit_a2_56f] gen not DONE - post skipped"
+  fi
+  # parent status for substat/rapport: DONE when the core (generation) succeeded
+  if [ -f "$OUT/sprite_orbit_a2_gen/DONE" ]; then
+    {
+      echo "pre: $(substat "$OUT/sprite_orbit_a2_pre")"
+      echo "gen: $(substat "$OUT/sprite_orbit_a2_gen")"
+      echo "post: $(substat "$OUT/sprite_orbit_a2_post")"
+      echo "morning: VALIDATION_sprite_orbit_a2_20261201.html (verdict user)"
+    } > "$DIR/SUBSTATUS.txt"
+    touch "$DIR/DONE"
+  fi
+}
+
+
 log "=== Night test queue run — queue: $QUEUE ==="
 while read -r id; do
   id="${id%$'\r'}"   # queue.txt edited from Windows tools carries CRLF (11-20: all ids "unknown" without this)
+
+# 30-11 soir — GO user « ajoute A2 au run de nuit » (queue-prep ; le LANCEMENT reste un GO
+# séparé, règle 11-27) : sprite_orbit_a2_56f = la voie A2 de la décision sprite orbit
+# (MEMORY_BANK §1.7aa addendum final) — le trou visage vient de la SOURCE H3 turbo 8-step
+# (fonte d'identité pendant le tour rapide, couleurs de collier peintes sur le visage,
+# prouvé v10 : les couleurs volées au voisin ressortent bleu armure). A2 = re-génération
+# NON-TURBO (20 steps, pas de LoRA) à 56 frames (prochain point de grille 17k+5 après 39 —
+# 33f serait tronqué) : tour ~40 % plus lent + 2,5× le budget pas → candidat racine pour
+# un visage propre + plus de frames pour le tourniquet. Recette verbatim 14/11/30-11
+# (init=end=portrait SDXL v2 fond gris clair, seed 42, backend diffusion=vulkan0,te=cpu,
+# vae=cpu, max-vram 10). RAM 56f ~40-45 GB commit estimé < limite 79,8 (39f turbo tenu à
+# ~30). Sous-legs idempotentes : precondition téléchargement fl2va (resume-safe, il a été
+# supprimé du Cat B 19:12 — copie C: du 30-11 utilisée si présente), génération (~40-50 min
+# estimées), post-processing complet au matin-jugeable : extraction alpha (config Run A v3),
+# QA, atlas Godot gif_export, contact sheet, page VALIDATION autonome. Matin : verdict user
+# sur la page (visage propre pendant le tour ? orbite complète tenue à 56f ?).
+
   case "$id" in ""|\#*) continue;; esac
   case "$id" in
     wan_i2v_929)        leg_wan_i2v_929 ;;
@@ -1518,6 +1591,7 @@ while read -r id; do
     hyperflow_h3_ab)        leg_hyperflow_h3_ab ;;
     moss_prompt_ab)         leg_moss_prompt_ab ;;
     pixal3d_sv_1126)        leg_pixal3d_sv_1126 ;;
+    sprite_orbit_a2_56f)    leg_sprite_orbit_a2_56f ;;
     *) log "[?] unknown queue id: $id — ignored" ;;
   esac
   if [ -s "$OUT/gate_last.log" ] && grep -q "DO NOT launch" "$OUT/gate_last.log"; then
