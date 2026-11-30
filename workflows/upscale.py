@@ -19,7 +19,7 @@ from workflows.base import BaseWorkflow, WorkflowRegistry
 @WorkflowRegistry.register
 class UpscaleWorkflow(BaseWorkflow):
     name = "upscale"
-    description = "AI super-resolution (ESRGAN Vulkan / SeedVR2 3B -M vid_upscale / Lanczos) for Images and Videos (.webm / .mp4)"
+    description = "AI super-resolution (ESRGAN Vulkan / SeedVR2 3B -M dgl / Lanczos) for Images and Videos (.webm / .mp4)"
 
     emoji = "🔍"
 
