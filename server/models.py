@@ -68,7 +68,7 @@ MODEL_CONSTANTS = [
     ("", "DEFAULT_RIFE_MODEL", "RIFE frame interpolation"),
     ("", "DEFAULT_YUNET_MODEL", "YuNet face detection (makeup)"),
     ("Upscale", "DEFAULT_ESRGAN_MODEL", "RealESRGAN x4 anime (default)"),
-    ("", "DEFAULT_SEEDVR2_MODEL", "SeedVR2 3B int8_convrot DiT (-M vid_upscale)"),
+    ("", "DEFAULT_SEEDVR2_MODEL", "SeedVR2 3B int8_convrot DiT (-M dgl)"),
     ("", "DEFAULT_SEEDVR2_VAE", "SeedVR2 EMA VAE fp16"),
 ]
 

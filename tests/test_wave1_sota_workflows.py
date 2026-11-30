@@ -419,11 +419,12 @@ def test_h3_fl2va_dry_run_and_workflow_guards(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 7. SeedVR2 3B int8_convrot (-M vid_upscale image & video + chunk validation)
+# 7. SeedVR2 3B int8_convrot (-M dgl image & video + chunk validation)
 # ---------------------------------------------------------------------------
 
 
 def test_seedvr2_image_alpha_and_video_remux(tmp_path, monkeypatch):
+    import re
     from core import upscaler
     from workflows.upscale import UpscaleWorkflow
 
@@ -435,15 +436,21 @@ def test_seedvr2_image_alpha_and_video_remux(tmp_path, monkeypatch):
     monkeypatch.setattr(upscaler, "DEFAULT_SEEDVR2_VAE", str(sv_vae))
 
     commands = []
+    scripts = []
 
     def fake_run_engine(cmd, **kwargs):
         commands.append(list(cmd))
         if cmd[0] == "sd-cli":
-            out = Path(cmd[cmd.index("-o") + 1])
+            script_file = Path(cmd[cmd.index("--script") + 1])
+            script_txt = script_file.read_text(encoding="utf-8")
+            scripts.append(script_txt)
+            m = re.search(r'output_path\s*=\s*"([^"]+)"', script_txt)
+            assert m, f"output_path missing in DGL script:\n{script_txt}"
+            out = Path(m.group(1))
             if out.suffix.lower() == ".png":
                 Image.new("RGB", (32, 32), (200, 100, 50)).save(out)
             else:
-                out.write_bytes(b"webm")
+                out.write_bytes(b"avi")
         elif cmd[0] == "ffmpeg" and "-i" in cmd:
             last = Path(cmd[-1])
             if last.suffix in (".mp4", ".webm"):
@@ -452,19 +459,23 @@ def test_seedvr2_image_alpha_and_video_remux(tmp_path, monkeypatch):
 
     monkeypatch.setattr(upscaler, "run_engine", fake_run_engine)
 
-    # Image + RGBA alpha preservation
+    # Image + RGBA alpha preservation + optional --backend forwarding
     rgba_in = Image.new("RGBA", (16, 16), (10, 20, 30, 128))
     out_rgba = upscaler.upscale_seedvr2(
         rgba_in, facteur=2,
         seedvr2_model_path=str(sv_model), seedvr2_vae_path=str(sv_vae),
-        sd_cli="sd-cli", seed=42,
+        sd_cli="sd-cli", backend="diffusion=vulkan0,vae=vulkan0", seed=42,
     )
     assert out_rgba.mode == "RGBA" and out_rgba.size == (32, 32)
     assert out_rgba.getpixel((4, 4))[3] == 128
     sd_img_cmd = [c for c in commands if c[0] == "sd-cli"][-1]
-    assert sd_img_cmd[sd_img_cmd.index("-M") + 1] == "vid_upscale"
+    assert sd_img_cmd[sd_img_cmd.index("-M") + 1] == "dgl"
+    assert "--script" in sd_img_cmd
+    assert sd_img_cmd[sd_img_cmd.index("--backend") + 1] == "diffusion=vulkan0,vae=vulkan0"
+    assert "image::save(output_path" in scripts[-1]
+    assert "factor = 2" in scripts[-1] and "seed = 42" in scripts[-1]
 
-    # Video chunk validation (2 rejected, 5 accepted) + audio remux
+    # Video chunk validation (2 rejected, 5 accepted) + DGL video script + audio remux
     fake_vid = tmp_path / "clip.mp4"
     fake_vid.write_bytes(b"mp4")
     with pytest.raises(ValueError, match="1 or 4n\\+1"):
@@ -485,8 +496,13 @@ def test_seedvr2_image_alpha_and_video_remux(tmp_path, monkeypatch):
     )
     assert out_vid.exists()
     sd_vid_cmd = [c for c in commands if c[0] == "sd-cli"][-1]
-    assert "--input-frames" in sd_vid_cmd
-    assert sd_vid_cmd[sd_vid_cmd.index("--vsr-temporal-chunk-size") + 1] == "5"
+    assert sd_vid_cmd[sd_vid_cmd.index("-M") + 1] == "dgl"
+    assert "--script" in sd_vid_cmd
+    vid_script = scripts[-1]
+    assert "video::load(input_path, fps_num = fps)" in vid_script
+    assert "video::save(output_path" in vid_script
+    assert "window_size = 5" in vid_script and "fps = 24" in vid_script
+    assert "seedvr2_raw.avi" in vid_script
     remux_cmd = [c for c in commands if c[0] == "ffmpeg"][-1]
     assert "1:a:0" in remux_cmd and "-shortest" in remux_cmd
 
@@ -502,6 +518,44 @@ def test_seedvr2_image_alpha_and_video_remux(tmp_path, monkeypatch):
     })
     assert res_wf["dimensions"] == (32, 32)
     assert Path(res_wf["output_path"]).exists()
+
+
+def test_seedvr2_dgl_script_generators_escape_paths_and_validate_window():
+    from core import upscaler
+
+    img_script = upscaler.generer_script_dgl_seedvr2_image(
+        dit_path=r"C:\Modeles LLM\SeedVR2\seedvr2_3b_int8_convrot.safetensors",
+        vae_path=r"C:\Modeles LLM\SeedVR2\seedvr2_ema_vae_fp16.safetensors",
+        input_path=r"C:\tmp\new folder\in.png",
+        output_path=r"C:\tmp\new folder\out.png",
+        factor=3,
+        seed=7,
+    )
+    assert '"C:/Modeles LLM/SeedVR2/seedvr2_3b_int8_convrot.safetensors"' in img_script
+    assert '"C:/tmp/new folder/in.png"' in img_script
+    assert "factor = 3" in img_script and "seed = 7" in img_script
+
+    vid_script = upscaler.generer_script_dgl_seedvr2_video(
+        dit_path=r"C:\Models\dit.safetensors",
+        vae_path=r"C:\Models\vae.safetensors",
+        input_path=r"C:\tmp\frames_in",
+        output_path=r"C:\tmp\out.avi",
+        factor=2,
+        window_size=9,
+        fps=30,
+        seed=123,
+    )
+    assert "window_size = 9" in vid_script and "fps = 30" in vid_script
+    assert "seed = 123" in vid_script
+
+    with pytest.raises(ValueError, match="1 or 4n\\+1"):
+        upscaler.generer_script_dgl_seedvr2_video(
+            dit_path="dit.safetensors",
+            vae_path="vae.safetensors",
+            input_path="frames",
+            output_path="out.avi",
+            window_size=4,
+        )
 
 
 def test_qwen_image_empty_multi_angles_raises_before_load_gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
