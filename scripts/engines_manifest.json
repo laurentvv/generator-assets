@@ -3,26 +3,26 @@
   "moteurs": {
     "sd-cli": {
       "repo": "leejet/stable-diffusion.cpp",
-      "raison_epinglage": "master-1151-d68f288 VALIDATED 7/7 legs & PINNED 2026-11-28 (GO user on the /news item 1; the watch flagged master-1148-58d1126 at 11:35 but the ManagedUpdater took master-1151-d68f288 published 11:45Z the same morning - same pattern as the 1141->1145 jump; delta dee497f(1145)->d68f288(1151) = 6 commits: feat runtime INT8 execution for Q8_0 linear layers #2445 (TOUCHED - validated by the qwen turbo Q8_0 and moss Q8_0 legs; flux Q6_K PNG byte-identical to the m1145 reference so the INT8 path does not alter rendering), feat support Q4 and Q5 weights in INT8 linear layers #2452 (TOUCHED - validated by the ltx33 Q4_K_M leg, webm size exactly the m1145 size), fix count idle GPU buffers toward the max VRAM budget #2446 + fix(vulkan) keep CPU-offloaded weights in pageable RAM #2450 (TOUCHED - qwen and qwen_edit --offload-to-cpu legs clean), fix(lora) apply LoRAs at runtime for fp8 weights in auto mode #2431 (no fp8 checkpoints here; moss auto-mode leg PASS as insurance), docs textual inversion usage #2339 (no impact). NO H3/Vulkan perf commit = upstream issue #2417 unchanged. LEGS 7/7 PASS (gate green before each, evidence output/test_m1151/): SDXL 512^2 20st exit 0 sampling 9.49s (band 6.9-9.3s, top edge on the first run of the new exe, same pattern as 1145); flux 1024^2 4st exit 0 sampling 27.31s (m1145: 27.73s = parity) PNG BYTE-IDENTICAL to the m1145 reference (same file sha256 2a1ecf0983522b7a); qwen turbo REAL PATH exit 0 sampling 98.54s (band 96.9-99.5s) typo The Sleeping Dragon word-perfect (two Failed-to-allocate-pinned-memory warnings = machine-state RAM pressure, lessons 11-05/11-13, identical pattern to the 1145 sweep); moss REAL PATH exit 0 sampling 90.77s (m1145: 90.41s = parity), 756/756 LoRA tensors, typo MOSS word-perfect; qwen_edit 512^2 smoke exit 0 sampling 50.57s (m1145: 50.88s = parity), 2160/2160 LoRA tensors, MOSS->NIGHT replacement clean; ltx33 33f 768x512 2st exit 0 sampling 37.05s (m1145: 36.74s = parity), webm 1573897 B = exactly the m1145 size, decode VP8 OK; upscale esrgan exit 0. Rollback: backups/backup_20261128_130257 = master-1145.",
+      "raison_epinglage": "master-1161-75b3b99 VALIDATED 6/6 legs & PINNED 2026-11-30 (GO user on the /news item 1; the 19:12 watch flagged master-1158-b3319c0 but ManagedUpdater took master-1161-75b3b99 published 19:46Z; delta d68f288(1151)->75b3b99(1161) = 10 commits: feat support K-quant weights in INT8 linear layers #2454 (TOUCHED - validated by Qwen-Image-Edit Q3_K_M and Wan2.2 T2V Q4_K_M), feat manage weight residency across GPU, RAM, and disk #2470 (MAJOR/TOUCHED - validated across all 6 legs), perf extend CUDA fusions for Wan #2458 (CUDA-only, outside Vulkan scope), fix preserve underscores in FLUX.3 LoRA tensor names #2462 (FLUX.3 only), docs MiniMax-H3 AV continuation DGL example #2440, feat support pi-H3 adapters in DGL #2468, perf reduce build time #2471, server x3 (#2457/#2466/#2472). NO H3/Vulkan perf commit = upstream issue #2417 unchanged. LEGS 6/6 PASS (gate green before each, evidence output/test_m1161/, renders visually inspected): SDXL Juggernaut-XL Q8_0 split 512^2 20st exit 0 sampling 6.96s; Chroma1-HD Q8_0 768x512 20st exit 0 sampling 259.44s; Qwen-Image-Edit-2511 Q3_K_M 512^2 4st Lightning exit 0 sampling 50.84s (m1151: 50.57s = parity), 2160/2160 LoRA tensors, MOSS->NIGHT word-perfect; ESRGAN x4 512->2048 exit 0; SeedVR2 3B INT8 via -M dgl (seedvr2-3b-image-upscale.dgl, 512->1024) exit 0 sampling 3.48s + VAE decode 12.46s (NOTE: pre-existing debt since DGL #2396, -M vid_upscale removed upstream, already absent in m1151 -> core/upscaler.py follow-up PR to migrate to -M dgl); Wan 2.2 T2V Q4_K_M dual High/LowNoise 480x320 9f 4st exit 0 sampling 23.36s + 23.34s, valid VP8 9f webm. Rollback: backups/backup_20261130_205101 = master-1151 (older backups rotated to D:/Backups_Outils/sd-cli/).",
       "plateformes": {
         "windows": {
-          "epingle": "master-1151-d68f288",
-          "asset": "sd-master-d68f288-bin-win-vulkan-x64.zip",
-          "sha256": "84a685fdef0a480813783d3145fa8dc193efc9a280d54471597d31aa02db31aa",
+          "epingle": "master-1161-75b3b99",
+          "asset": "sd-master-75b3b99-bin-win-vulkan-x64.zip",
+          "sha256": "6c929cea809092fdc0639a2c4daacb91a9401a91cf139e1d536fd43dca6bad83",
           "sous_dossier": "SD",
           "exe": "sd-cli.exe"
         },
         "linux": {
-          "epingle": "master-1151-d68f288",
-          "asset": "sd-master-d68f288-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip",
-          "sha256": "64b000aec40b9dd6eedcbeb5fa8f33690ceb7cd1eb9ad145ed39164fe94bdabd",
+          "epingle": "master-1161-75b3b99",
+          "asset": "sd-master-75b3b99-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip",
+          "sha256": "37df7079d3a367f949137dac8bf573ee6f75ea08850884f90301707619a4d1e6",
           "sous_dossier": "sd-cli",
           "exe": "sd-cli"
         },
         "macos-arm64": {
-          "epingle": "master-1151-d68f288",
-          "asset": "sd-master-d68f288-bin-Darwin-macOS-26.7.2-arm64.zip",
-          "sha256": "9f589d83df337cb8b83270944813ce74cb08e59fb8493a3f7c4a3522a026ff37",
+          "epingle": "master-1161-75b3b99",
+          "asset": "sd-master-75b3b99-bin-Darwin-macOS-26.7.2-arm64.zip",
+          "sha256": "00134e9d59e229f9a13db6d30bd49ca3081e44e79b9869befff08f70fa0f41b7",
           "sous_dossier": "sd-cli",
           "exe": "sd-cli"
         }
