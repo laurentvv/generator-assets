@@ -60,7 +60,9 @@ These rules come from `AGENTS.md` and real incidents — they are not decorative
    MALICIOUS = never run (delete + restatement to the user); SUSPICIOUS = manual review first. Static
    YARA scan (hidden executables appended after the weights + poisoned chat templates) — an additive
    filter, not a safety verdict. Also accepts HF repos (`gguf-radar scan <owner/name>`, reads only
-   metadata/template; `-t`/`HF_TOKEN` for gated models). Adoption controls: 3/3 CLEAN (MEMORY_BANK §1.7ab).
+   metadata/template; `-t`/`HF_TOKEN` for gated models). Whole-park pass with sha256-keyed tracking
+   (never re-scans an unchanged file): `uv run python scripts/gguf_security_scan.py` (`--rescan` after
+   a gguf-radar update, `--prune` for deleted files). Adoption controls: 3/3 CLEAN (MEMORY_BANK §1.7ab).
 8. Optional `web-assets` index integration: `--ref-lib <query>` (`sfx`, `musique_adn`, `voix_off`, `qwen_image`) and `--from-lib`/`--pbr-group` (`material3d`) exclude `NO_AI` licenses; `--scan-web-assets` triggers non-blocking local re-indexing.
 
 Contract of the consumer repositories (ai-doc2video, video-analys-ia): they call this CLI as a
