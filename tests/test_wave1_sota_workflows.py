@@ -25,7 +25,7 @@ if str(REPO_ROOT) not in sys.path:
 # ---------------------------------------------------------------------------
 
 
-def test_manifest_pins_sdcli_master_1127():
+def test_manifest_pins_sdcli_master_1173():
     manifest = json.loads((REPO_ROOT / "scripts" / "engines_manifest.json").read_text(encoding="utf-8"))
     sd_cli = manifest["moteurs"]["sd-cli"]
     assert "master-1173-95bb623" in sd_cli["raison_epinglage"]

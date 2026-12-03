@@ -240,3 +240,30 @@ def test_normalize_side_keeps_large_images(tmp_path):
     source = tmp_path / "big.png"
     Image.new("RGB", (2048, 1024), "#222").save(source)
     assert _normalize_side(source, side_min=1024, work_dir=tmp_path) == source
+
+
+# ------------------------------------------------------------ input helpers
+
+
+def test_collect_images_missing_path(tmp_path):
+    with pytest.raises(ValueError, match="Input not found"):
+        from workflows.image_vers_svg import _collect_images
+
+        _collect_images(str(tmp_path / "ghost.png"))
+
+
+def test_collect_images_empty_directory(tmp_path):
+    from workflows.image_vers_svg import _collect_images
+
+    (tmp_path / "notes.txt").write_text("not an image")
+    with pytest.raises(ValueError, match="No image found"):
+        _collect_images(str(tmp_path))
+
+
+def test_collect_images_rejects_duplicate_stems(tmp_path):
+    from workflows.image_vers_svg import _collect_images
+
+    Image.new("RGB", (8, 8), "#111").save(tmp_path / "a.png")
+    Image.new("RGB", (8, 8), "#111").save(tmp_path / "a.jpg")
+    with pytest.raises(ValueError, match="Duplicate stem 'a'"):
+        _collect_images(str(tmp_path))

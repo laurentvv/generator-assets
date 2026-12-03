@@ -31,13 +31,28 @@ SCRIPT_CHECK_CHARGE = Path(__file__).resolve().parent.parent / "scripts" / "chec
 
 
 def _collect_images(entry: str) -> List[Path]:
-    """One image path, or every image of a directory (sorted)."""
+    """One image path, or every image of a directory (sorted).
+
+    Raises when two images share the same stem (a.png + a.jpg): outputs are
+    named after the stem only, so the second would silently overwrite the
+    first.
+    """
     path = Path(entry)
     if path.is_dir():
         images = sorted(p for p in path.iterdir() if p.suffix.lower() in
                         {".png", ".jpg", ".jpeg", ".webp", ".bmp"})
         if not images:
             raise ValueError(f"No image found in {path}")
+        stems: Dict[str, Path] = {}
+        for image in images:
+            first = stems.get(image.stem)
+            if first is not None:
+                raise ValueError(
+                    f"Duplicate stem '{image.stem}' in {path} "
+                    f"({first.name} vs {image.name}) - outputs would collide. "
+                    "Split the directory or drop one file."
+                )
+            stems[image.stem] = image
         return images
     if not path.exists():
         raise ValueError(f"Input not found: {path}")
@@ -49,15 +64,16 @@ def _normalize_side(image: Path, side_min: int, work_dir: Path) -> Path:
 
     The measured envelope needs >=1024 px on the long side (small dark
     inputs lose the subject below that). Returns the original path when no
-    upscale is needed.
+    upscale is needed. The PIL handle is closed deterministically (Windows
+    file-lock convention, PR #45).
     """
-    source = Image.open(image)
-    long_side = max(source.size)
-    if long_side >= side_min:
-        return image
-    factor = side_min / long_side
-    target = (max(2, round(source.width * factor)), max(2, round(source.height * factor)))
-    upscaled = source.convert("RGB").resize(target, Image.LANCZOS)
+    with Image.open(image) as source:
+        long_side = max(source.size)
+        if long_side >= side_min:
+            return image
+        factor = side_min / long_side
+        target = (max(2, round(source.width * factor)), max(2, round(source.height * factor)))
+        upscaled = source.convert("RGB").resize(target, Image.LANCZOS)
     dest = work_dir / f"{image.stem}_upscaled.png"
     upscaled.save(dest)
     return dest
