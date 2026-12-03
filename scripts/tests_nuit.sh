@@ -1506,7 +1506,7 @@ leg_sprite_orbit_a2_56f() {
       [ -f "$DIR/orbit_loop_a2_56f.webm" ] || { echo "webm missing"; exit 1; }
       /c/ffmpeg/dist/bin/ffmpeg.exe -y -loglevel error -i "$DIR/orbit_loop_a2_56f.webm" "$DIR/frames_raw/frame_%04d.png"
       ls "$DIR/frames_raw" | wc -l
-      uv run --project "$REPO" python "$SO/extraire_alpha_fond_gris.py" "$DIR/frames_raw" "$DIR/alpha"
+      uv run --project "$REPO" python "$SO/extraire_alpha_fond_gris.py" "$DIR/frames_raw" "$DIR/alpha" --face-repair temporal
       cd "$REPO" && uv run python main.py -w gif_export -i "$DIR/alpha" --fps 24 --width 512         --sprite-sheet --columns 8 -d "$SO" -o orbit_sprites_a2
       uv run --no-project python -I "$SO/build_validation_orbit.py"         --portrait "$SO/portrait_sdxl_v2.png" --run-dir "$SO/orbit_sprites_a2"         --columns 8 --frames 56 --alpha-dir "$DIR/alpha"         --out VALIDATION_sprite_orbit_a2_20261201.html         --timings "A2 : FL2VA NON-TURBO 20 steps 56f (grille 17k+5), init=end portrait SDXL v2, seed 42, prompt orbital renforcé + verrou visage — candidat racine contre la fonte de visage du turbo 8-step"
     '
