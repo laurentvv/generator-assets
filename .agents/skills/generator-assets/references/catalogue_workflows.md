@@ -1,4 +1,4 @@
-# Reference catalog of the 75 workflows
+# Reference catalog of the 80 workflows
 
 Source of truth: `docs/workflows_reference.md` (exhaustive inputs/outputs/options,
 mathematical specifications) and `README.md` (visual showcase). This file is the condensed cheat sheet for choosing and launching — if an option is
@@ -85,6 +85,7 @@ standards, validation checklist and detailed pitfalls: [`pipeline_3d_blender.md`
 | `prepa_i2v` | **I2V keyframe preparation via PhotoCraft headless** — centered crop to target ratio + lanczos resample (no upscale unless `--width/--height` given). Accepts a file or a directory | `-i` (file or dir), `--ratio` (16:9 · 9:16 · 1:1 · 4:3 · 3:4 · 21:9), `--format-sortie` (png), `--width/--height` (long side only, one at a time) | `<name>_i2v.png` |
 | `batch` | Batch generation from a JSON | `--recipe <file.json>` (default: stop at the first error, exit ≠ 0; `--continue-on-error` = full batch + failures listed) | per recipe |
 | `ocr_image` | Local OCR on images & screenshots — VALIDATED 2026-10-28 (« OK GO »; EN word-perfect, FR 1-char error off-spec, UI word-perfect): openbmb MiniCPM-OCR-1.0 1.3B Q8_0 + mmproj via llama-server Vulkan (`reasoning_effort:"none"` REQUIRED — mtmd-cli returns empty), ~4 s/page, ~2 GB VRAM | `-i` image or dir, `--ocr-consigne` (EN instruction), `-o`, `--output-dir` | `<name>_ocr.txt` (single) or `ocr_resultat.md` (dir) |
+| `image_vers_svg` | Raster→SVG vectorizer — VALIDATED 2026-12-03 (« c bon pour moi »): baidu/Unlimited-SVG 3.3B MoE Q8_0 + mmproj via llama-server Vulkan (373 t/s, 0.7-33 s/image, ~4-5 GB VRAM). Stylized editable vectors on rich/contrasted images ≥1024 px (auto lanczos upscale); **NOT for precise polygon icons** (use vectorcraft). gguf-radar 2/2 CLEAN | `-i` image or dir, `--temp` (0.1), `--side-min` (1024), `--max-tokens` (16000), `--render-width` (512, 0 = no preview), `--seed`, `--output-dir` | `<name>.svg` + `<name>_svg_preview.png` per image |
 
 Available LoRAs: `-l "game_icon_diablo_style:0.8"` (auto-switches to SDXL Juggernaut) — full list
 `python main.py --list-loras`.

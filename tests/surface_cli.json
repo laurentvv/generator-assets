@@ -313,7 +313,7 @@
   ],
   "clip_l",
   "_StoreAction",
-  "'D:/Modeles_LLM/clip_l.safetensors'",
+  "'C:/Modeles_LLM/clip_l.safetensors'",
   null,
   null,
   null
@@ -1426,6 +1426,17 @@
  ],
  [
   [
+   "--max-tokens"
+  ],
+  "max_tokens",
+  "_StoreAction",
+  "16000",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
    "--max-vram"
   ],
   "max_vram",
@@ -2107,6 +2118,17 @@
  ],
  [
   [
+   "--render-width"
+  ],
+  "render_width",
+  "_StoreAction",
+  "512",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
    "--repaint-end"
   ],
   "repaint_end",
@@ -2352,7 +2374,7 @@
   ],
   "sd_model",
   "_StoreAction",
-  "'D:/Modeles_LLM/chroma1-hd-Q8_0.gguf'",
+  "'C:/Modeles_LLM/chroma1-hd-Q8_0.gguf'",
   null,
   null,
   null
@@ -2455,6 +2477,17 @@
   null,
   null,
   null
+ ],
+ [
+  [
+   "--side-min"
+  ],
+  "side_min",
+  "_StoreAction",
+  "1024",
+  null,
+  null,
+  "int"
  ],
  [
   [
@@ -2715,6 +2748,17 @@
   null,
   null,
   null
+ ],
+ [
+  [
+   "--temp"
+  ],
+  "temp",
+  "_StoreAction",
+  "0.1",
+  null,
+  null,
+  "float"
  ],
  [
   [

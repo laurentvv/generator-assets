@@ -668,6 +668,24 @@ This workflow turns a 2D portrait into a complete 3D character for Godot 4 and B
 
 ---
 
+#### 3.11. `image_vers_svg` — Raster→SVG Vectorizer (Unlimited-SVG, llama-server)
+* **Process**:
+  1. Redraws raster images as **structured, editable SVG code** with baidu/Unlimited-SVG (DeepSeek-OCR base: DeepEncoder 2048² → 1024 vision tokens + 3.3B MoE decoder, 0.5B active/token, MIT) served through `llama-server --mmproj` on Vulkan — same server-only pattern as `ocr_image` (§4.22).
+  2. System-load pre-check runs automatically before the launch (busy machine = aborted).
+  3. Images below `--side-min` (default 1024 px long side) are lanczos-upscaled first — the measured envelope loses dark/low-contrast subjects below 1024 px.
+  4. Output SVG is regex-extracted, XML-validated, then rasterized to a PNG preview via resvg (`--render-width`, 0 = skip).
+* **Measured envelope** (smoke 2026-12-03, MEMORY_BANK §1.73 — USER VALIDATED): faithful **stylized** vectorization on rich/contrasted images (photos, illustrations, game assets) at temp 0.1-0.3; circles near-perfect (0.2 % geometry error); **NOT reliable for precise multi-sided polygon icons** (hexagon collapsed at every tested setting — use the craft vectorcraft app for exact geometry). 373 t/s generation, 0.7 s (icon) to 33 s (10k-token rich image), ~4-5 GB VRAM.
+* **Inputs**: `-i/--input` image or directory, `--temp` (default 0.1; 0.5-0.8 for natural scenes per the model card), `--side-min` (default 1024), `--max-tokens` (default 16000; rich SVGs measured 7-10k tokens), `--render-width` (default 512), `--seed` (global, -1 = random — pin it for reproducible A/B), `--output-dir`.
+* **Engine**: GGUF `markldn/Unlimited-SVG-GGUF` Q8_0 (2.9 GiB) + mmproj F16 (825 MB) — gguf-radar 2/2 CLEAN at staging; master copy `D:\Modeles_LLM\unlimited-svg`, hot cache `C:\Modeles_LLM\unlimited-svg` (triage policy). Env overrides: `USVG_MODEL_PATH` / `USVG_MMPROJ_PATH`.
+* **Outputs**: `output/<stem>.svg` + `<stem>_svg_preview.png` per image.
+* **Example**:
+  ```bash
+  uv run python main.py -w image_vers_svg -i keyframe.png --seed 42 --temp 0.1
+  uv run python main.py -w image_vers_svg -i assets_dir/ --render-width 256
+  ```
+
+---
+
 ### 🔊 4. Audio, Voice & VFX
 
 #### 4.1. `sfx` — AI & Procedural Sound Effects Synthesis

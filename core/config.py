@@ -244,6 +244,20 @@ DEFAULT_MINICPM_OCR_MMPROJ = os.getenv(
     "MINICPM_OCR_MMPROJ_PATH", r"C:\Modeles_LLM\mmproj-MiniCPM-OCR-1_0-f16-4x.gguf"
 )
 
+# Raster->SVG vectorizer - baidu/Unlimited-SVG (DeepSeek-OCR base, 3.3B MoE /
+# 0.5B active per token, MIT) via llama.cpp `llama-server` (--mmproj).
+# GGUF: markldn/Unlimited-SVG-GGUF (Q8_0 + mmproj F16, gguf-radar 2/2 CLEAN
+# 2026-12-03). USER VALIDATED 2026-12-03 (MEMORY_BANK §1.73): faithful
+# stylized vectorization at >=1024 px long side + temp 0.1-0.3; precise
+# multi-sided polygon icons NOT reliable (use craft vectorcraft instead).
+# Master copy D:\Modeles_LLM\unlimited-svg, hot cache C:\ (triage 11-22).
+DEFAULT_USVG_MODEL = os.getenv(
+    "USVG_MODEL_PATH", r"C:\Modeles_LLM\unlimited-svg\Unlimited-SVG-Q8_0.gguf"
+)
+DEFAULT_USVG_MMPROJ = os.getenv(
+    "USVG_MMPROJ_PATH", r"C:\Modeles_LLM\unlimited-svg\mmproj-Unlimited-SVG-F16.gguf"
+)
+
 # Video models (Wan 2.1 / Wan 2.2, LTX-2.3 / LTX-2.5, MiniMax-H3)
 DEFAULT_WAN_MODEL = os.getenv("WAN_MODEL_PATH", os.path.join(DEFAULT_MODEL_DIR, "wan2.1-t2v-1.3b-q8_0.gguf"))
 DEFAULT_WAN_VAE = os.getenv("WAN_VAE_PATH", chercher_fichier_modele("wan_2.1_vae.safetensors"))
@@ -936,6 +950,11 @@ def verifier_prerequis_workflow(workflow: str, config: Optional[dict] = None) ->
             ("MiniCPM-OCR model", DEFAULT_MINICPM_OCR_MODEL),
             ("MiniCPM-OCR mmproj", DEFAULT_MINICPM_OCR_MMPROJ),
         ],
+        "image_vers_svg": [
+            ("llama-server", DEFAULT_LLAMA_SERVER),
+            ("Unlimited-SVG model", DEFAULT_USVG_MODEL),
+            ("Unlimited-SVG mmproj", DEFAULT_USVG_MMPROJ),
+        ],
         "open_water": [("open-water repo", DEFAULT_OPEN_WATER_DIR), ("ffmpeg", ff)],
         "gif_export": [("ffmpeg", ff)],
         "beat_sync": [("ffmpeg", ff)],
@@ -1080,6 +1099,7 @@ _WORKFLOW_LICENCE_MAP: dict[str, tuple[str, str, Optional[str]]] = {
     ),
     "open_water": (LICENCE_COMMERCIAL, "MIT (open-water WebGL2 procedural)", None),
     "ocr_image": (LICENCE_COMMERCIAL, "Apache-2.0 (MiniCPM-OCR-1.0)", None),
+    "image_vers_svg": (LICENCE_COMMERCIAL, "MIT (baidu/Unlimited-SVG + markldn GGUF quant)", None),
     "ocr_pdf": (LICENCE_COMMERCIAL, "Apache-2.0 (MiniCPM-OCR-1.0)", None),
     "mesh3d": (LICENCE_COMMERCIAL, "Permissive procedural Blender generation", None),
     "upscale": (LICENCE_COMMERCIAL, "BSD-3 / MIT / Apache-2.0 (RealESRGAN / 4x-UltraSharp / SeedVR2 / Lanczos)", None),
