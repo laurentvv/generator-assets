@@ -254,6 +254,8 @@ uv run python scripts/download_models.py --pack base
 ```
 *(Need video or music? Run `--pack video`, `--pack upscalers`, or see the [Model Download Guide](docs/installation.md#3-download-the-ai-models)).*
 
+> 🔒 **Security first — see [Model Security (GGUF scanning)](#-security-every-gguf-model-is-scanned-before-its-first-run) below: every downloaded model file is statically scanned for hidden malware BEFORE its first run. Do not skip this.**
+
 ### Step 3: Produce Your First Asset!
 ```bash
 # Generate a complete PBR material ready for Godot (or use --preset godot|doc2video):
@@ -265,6 +267,33 @@ uv run python main.py --check -w sous_titres
 # Or launch the Web Console in your browser:
 uv run python -m server    # → Opens http://127.0.0.1:8765
 ```
+
+---
+
+<span id="model-security"></span>
+## 🔒 Security: Every GGUF Model Is Scanned Before Its First Run
+
+> **⚠️ This is not optional.** GGUF files downloaded from community repositories are an attack surface: malware can be **hidden as an executable appended after the model weights** (a region model loaders never read) and **chat templates can be poisoned** with injected instructions that tell you — or your coding agent — to run commands or fetch remote scripts. Both threats are invisible at generation time.
+
+The factory ships a static security gate around [`gguf-radar`](https://github.com/root0ne/gguf-radar) (MIT, YARA-based, **zero PyTorch** — it never executes the model or its template):
+
+```bash
+# Single file or folder (also works on a Hugging Face repo: gguf-radar scan <owner/name>):
+gguf-radar scan <file-or-folder>          # exit 0 CLEAN · 2 SUSPICIOUS/MALICIOUS · 1 error
+
+# Whole model park (C:\Modeles_LLM + D:\Modeles_LLM) with a sha256-keyed tracking file —
+# unchanged files are never re-hashed or re-scanned; identical copies share one scan:
+uv run python scripts/gguf_security_scan.py          # exit 0 park clean · 2 non-clean · 1 un-verdicted
+uv run python scripts/gguf_security_scan.py --rescan # re-scan everything (e.g. after a gguf-radar update)
+uv run python scripts/gguf_security_scan.py --prune  # drop entries for deleted files
+```
+
+**The rule (enforced in `AGENTS.md` §7):**
+- Every GGUF newly downloaded or staged is scanned **BEFORE** its first run.
+- `MALICIOUS` → **never run it** (delete + report back); `SUSPICIOUS` → manual review before any run; scanner `ERROR` → no verdict (re-attempted every run, origin check required).
+- Tracking lives in `output/veille/gguf_security_scans.json` (verdict, sha256, architecture, overlay bytes, template risk per file).
+
+Measured on the reference park: **100 GGUF files = 94 CLEAN, 0 suspicious, 0 malicious, 6 without verdict** (a known gguf-radar parser limit on large audio-model arrays — origin-checked manually instead). YARA signatures are an **additive filter, not a guarantee**: keep the gate, but treat model origins seriously too.
 
 ---
 
