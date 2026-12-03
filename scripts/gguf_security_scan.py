@@ -23,7 +23,10 @@ Usage:
     uv run python scripts/gguf_security_scan.py --prune            # also drop entries whose file no longer exists
 
 Return codes: 0 = park clean • 2 = at least one SUSPICIOUS or MALICIOUS file
-(park-wide, including previously recorded verdicts) • 1 = script/tool error.
+(park-wide, existing files only — wins over error exit) • 1 = one or more files
+left WITHOUT a verdict (stat/hash/scan failure or a scanner ERROR verdict).
+Only CLEAN/SUSPICIOUS/MALICIOUS verdicts are cached: files without a verdict
+are re-attempted on every run (a scanner update may lift the failure).
 """
 
 import argparse
@@ -42,6 +45,12 @@ DEFAULT_TOOL = "gguf-radar"
 CHUNK_SIZE = 4 * 1024 * 1024
 SCAN_TIMEOUT_S = 300
 TRACKING_VERSION = 1
+# Only these scanner verdicts are cacheable: anything else (scanner ERROR,
+# missing verdict) leaves the file un-verdicted and re-attempted next run.
+VALID_VERDICTS = ("CLEAN", "SUSPICIOUS", "MALICIOUS")
+# Record fields snapshotted into the hash index (immutable reuse source).
+SCAN_FIELDS = ("verdict", "architecture", "overlay_bytes", "template_risk_score",
+               "anomalies", "template_findings", "scan_error", "tool_version")
 
 # Force stdout/stderr to UTF-8 (same rationale as check_charge_systeme.py:
 # captured/redirected output falls back to cp1252 and the emoji/status markers
@@ -170,16 +179,18 @@ def main() -> int:
     tracking = load_tracking(out_path)
     entries: dict = tracking.setdefault("entries", {})
 
-    # Hash index over existing entries: sha256 -> path of a recorded verdict.
-    hash_index: dict[str, str] = {}
+    # Hash index over existing entries: sha256 -> (path, immutable scan snapshot),
+    # so an in-place replacement of the source file can never leak its NEW verdict
+    # to another file still holding the OLD bytes.
+    hash_index: dict[str, tuple[str, dict]] = {}
     for rec_path, rec in entries.items():
-        if rec.get("verdict") and rec.get("sha256") and rec["sha256"] not in hash_index:
-            hash_index[rec["sha256"]] = rec_path
+        if rec.get("verdict") in VALID_VERDICTS and rec.get("sha256") and rec["sha256"] not in hash_index:
+            hash_index[rec["sha256"]] = (rec_path, {key: rec.get(key) for key in SCAN_FIELDS})
 
     counts = {"skipped": 0, "scanned": 0, "reused": 0, "errors": 0}
     started = datetime.now()
     print(f"🔍 {len(files)} GGUF file(s) under {', '.join(str(r) for r in roots)}")
-    print(f"   tracking: {out_path} ({len(entries)} entrée(s)){'  [RESCAN]' if args.rescan else ''}")
+    print(f"   tracking: {out_path} ({len(entries)} entries){'  [RESCAN]' if args.rescan else ''}")
 
     for index, path in enumerate(files, start=1):
         try:
@@ -195,7 +206,7 @@ def main() -> int:
         if (
             not args.rescan
             and record
-            and record.get("verdict")
+            and record.get("verdict") in VALID_VERDICTS
             and record.get("size") == size
             and record.get("mtime") == mtime
         ):
@@ -211,29 +222,30 @@ def main() -> int:
             continue
 
         source = hash_index.get(digest)
-        if not args.rescan and source and source != str(path):
-            source_record = entries[source]
-            scan = {key: source_record.get(key) for key in (
-                "verdict", "architecture", "overlay_bytes", "template_risk_score",
-                "anomalies", "template_findings", "scan_error", "tool_version",
-            )}
+        if not args.rescan and source:
+            source_path, scan = source
             record = make_record(path, size, mtime, digest, scan, reused_from=digest)
             counts["reused"] += 1
             marker = "♻️"
         else:
             try:
-                scan = scan_file(args.tool, path)
+                scan = scan_file(tool_path, path)
             except (subprocess.SubprocessError, ValueError, json.JSONDecodeError, KeyError) as exc:
                 print(f"{label} ⚠️ scan failed {path}: {exc}")
                 counts["errors"] += 1
                 continue
+            if scan["verdict"] not in VALID_VERDICTS:
+                detail = f": {scan['scan_error']}" if scan.get("scan_error") else ""
+                print(f"{label} ❓ {scan['verdict']:<10} {path.name}{detail} — no verdict cached, re-attempted next run")
+                counts["errors"] += 1
+                continue
             record = make_record(path, size, mtime, digest, scan, reused_from=None)
             counts["scanned"] += 1
-            marker = {"CLEAN": "✅", "SUSPICIOUS": "⚠️", "MALICIOUS": "⛔"}.get(record["verdict"], "❓")
+            marker = {"CLEAN": "✅", "SUSPICIOUS": "⚠️", "MALICIOUS": "⛔"}.get(record["verdict"], "✅")
 
         entries[str(path)] = record
         if digest not in hash_index:
-            hash_index[digest] = str(path)
+            hash_index[digest] = (str(path), {key: record.get(key) for key in SCAN_FIELDS})
         save_tracking(out_path, tracking)
 
         extras = []
@@ -244,7 +256,8 @@ def main() -> int:
         if record.get("template_risk_score"):
             extras.append(f"template_risk={record['template_risk_score']}")
         if record.get("reused_from_sha256"):
-            extras.append(f"sha256 same as {source}")
+            extras.append("sha256 unchanged (same content, verdict kept)"
+                          if source_path == str(path) else f"sha256 same as {source_path}")
         suffix = f" ({', '.join(extras)})" if extras else ""
         print(f"{label} {marker} {record['verdict']:<10} {path.name}{suffix}")
 
@@ -257,27 +270,40 @@ def main() -> int:
         print(f"🧹 pruned {len(missing)} stale entries")
 
     bad = sorted(
-        (rec for rec in entries.values() if rec.get("verdict") in ("SUSPICIOUS", "MALICIOUS")),
-        key=lambda rec: rec["verdict"],
+        ((rec_path, rec) for rec_path, rec in entries.items()
+         if rec.get("verdict") in ("SUSPICIOUS", "MALICIOUS") and Path(rec_path).exists()),
+        key=lambda item: item[1]["verdict"],
+    )
+    unverdicted = sorted(
+        rec_path for rec_path, rec in entries.items()
+        if rec.get("verdict") not in VALID_VERDICTS and Path(rec_path).exists()
     )
     elapsed = datetime.now() - started
     print(
         f"\n📊 {len(files)} file(s): {counts['skipped']} skipped (unchanged)"
         f" · {counts['scanned']} scanned · {counts['reused']} reused by sha256"
-        f" · {counts['errors']} errors — {elapsed}"
+        f" · {counts['errors']} without verdict — {elapsed}"
     )
     print(f"   tracking: {out_path}")
 
     if bad:
         print(f"\n⛔⚠️ {len(bad)} NON-CLEAN verdict(s) park-wide:")
-        for rec in bad:
-            print(f"   {rec['verdict']:<10} {rec['path']}")
+        for rec_path, rec in bad:
+            print(f"   {rec['verdict']:<10} {rec_path}")
             if rec.get("anomalies"):
                 print(f"              anomalies: {rec['anomalies']}")
             if rec.get("template_findings"):
                 print(f"              template: {rec['template_findings']}")
         return 2
-    print("✅ Park clean (all recorded verdicts CLEAN)")
+    if counts["errors"]:
+        print(f"\n⚠️ {counts['errors']} file(s) left WITHOUT a verdict:")
+        for rec_path in unverdicted:
+            rec = entries[rec_path]
+            detail = f" ({rec['scan_error']})" if rec.get("scan_error") else ""
+            print(f"   {rec_path}{detail}")
+        print("   A scanner update may lift these — they are re-attempted on every run.")
+        return 1
+    print("✅ Park clean (every existing file has a CLEAN verdict)")
     return 0
 
 
