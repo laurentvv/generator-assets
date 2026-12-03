@@ -20,7 +20,7 @@
     },
     "vulnerability-scanner": {
       "source": "davila7/claude-code-templates",
-      "ref": "5a8853e7f0cbf5173451e329ae073250e6c442ca",
+      "ref": "f895228e66280e2ce70f55730d189475514f34da",
       "files": {
         "SKILL.md": "4e3d487497ccec5a67eac82203b0988308fdef223500dd142bfae6015e46bbbc",
         "references/ai-and-agents.md": "a1a7ba63758f07edb26ffb2e00dbd7b0d9d2740e44409c3f80353a39af9f0aff",

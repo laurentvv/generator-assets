@@ -53,7 +53,17 @@ These rules come from `AGENTS.md` and real incidents — they are not decorative
 5. Never launch a generation while a batch is running, and never kill a running
    `audiocpp_cli.exe` / `ffmpeg.exe` / `sd-cli.exe`.
 6. **Never test or benchmark cold-stored models directly from `D:\`** (`D:\Modeles_LLM\` is a slow USB 3.0 HDD): temporarily copy the target model(s) onto `C:\Modeles_LLM\` (NVMe) before launching, run the test from `C:`, then remove the temporary `C:` copy once done unless promoted to PROD.
-7. Optional `web-assets` index integration: `--ref-lib <query>` (`sfx`, `musique_adn`, `voix_off`, `qwen_image`) and `--from-lib`/`--pbr-group` (`material3d`) exclude `NO_AI` licenses; `--scan-web-assets` triggers non-blocking local re-indexing.
+7. **Scan any newly downloaded/staged GGUF before its first run** (security gate, adopted 2026-12-01 from `/eval-repos` → `root0ne/gguf-radar` v0.1.6, MIT, zero PyTorch):
+   ```bash
+   gguf-radar scan <file-or-folder>   # exit 0 CLEAN / 2 SUSPICIOUS|MALICIOUS / 1 error
+   ```
+   MALICIOUS = never run (delete + restatement to the user); SUSPICIOUS = manual review first. Static
+   YARA scan (hidden executables appended after the weights + poisoned chat templates) — an additive
+   filter, not a safety verdict. Also accepts HF repos (`gguf-radar scan <owner/name>`, reads only
+   metadata/template; `-t`/`HF_TOKEN` for gated models). Whole-park pass with sha256-keyed tracking
+   (never re-scans an unchanged file): `uv run python scripts/gguf_security_scan.py` (`--rescan` after
+   a gguf-radar update, `--prune` for deleted files). Adoption controls: 3/3 CLEAN (MEMORY_BANK §1.7ab).
+8. Optional `web-assets` index integration: `--ref-lib <query>` (`sfx`, `musique_adn`, `voix_off`, `qwen_image`) and `--from-lib`/`--pbr-group` (`material3d`) exclude `NO_AI` licenses; `--scan-web-assets` triggers non-blocking local re-indexing.
 
 Contract of the consumer repositories (ai-doc2video, video-analys-ia): they call this CLI as a
 subprocess with `check=True` from this directory, with load checked + English prompt + fixed seed.
