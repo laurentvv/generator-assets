@@ -7,7 +7,92 @@ at session open if the last run is older than 20 h, via the SessionStart hook).
 in the project. Every relevant novelty is recorded with its
 project impact; pitfalls and validated stacks stay in `MEMORY_BANK.md`.
 
-- **2026-12-03 (GO user « finalise » puis « recheck les news + mets tout à jour + PR kilo merge delete direct ») • SCAN SÉCURITÉ GGUF FINALISÉ : PARC 100 FICHIERS = 94 CLEAN / 0 SUSPICIOUS / 0 MALICIOUS / 6 SANS VERDICT (PR #64 MERGÉE, REVUE 2 PASSES) + GGUF-RADAR 0.1.6→0.1.8 + LLAMA.CPP b12927→b12931 SMOKE PASS (192,1 t/s) + TRIAGE VEILLE JOUR + QUEUE NUIT PRÊTE (1 JAMBE, LANCEMENT GO SÉPARÉ)** — ① **Scan parc complet finalisé** : `scripts/gguf_security_scan.py` (PR #64 : commit pins session 12-02 `871d01d` + fold revue `9d0202b` — REQUEST_CHANGES 4 P1 [verdicts ERROR cachés + exit 0 mensonger, hash_index mutable, self-reuse bloqué, boucle NON-CLEAN sur fichiers supprimés] → **APPROVE**, 0 P0/P1 restant ; merge `b24c4b6` + branche supprimée, GO user « merge et delete direct ») → **100 GGUF (C:+D:) = 94 CLEAN, 0 SUSPICIOUS, 0 MALICIOUS, 6 sans verdict** (limite parser « Suspicious GGUF array length » : ACE-Step ×2, Kokoro ×2, IndexTTS2.5, Stable-Audio-3-SFX — origine officielle/PROD) ; skip prouvé **0,014 s** (100/100), reuse sha256 (2 doublons inter-disques sans re-scan : qwen3-forced-aligner C:/D:, ss_dec trellis/pixal3d), exit 1 honnête vérifié en réel (29 s, les 6 re-tentés et listés). Tracking `output/veille/gguf_security_scans.json` ; détail MEMORY_BANK §1.7ab addendum. Test suite : 21 passed / 1 failed **préexistant main** (surface CLI figée `D:/` vs disque C:/ actuel — prouvé par worktree main `1895c3a` ; PR fix dédiée à venir). ② **gguf-radar 0.1.6→0.1.8** (uv tool upgrade, changelog releases) : v0.1.7 = template check approfondi (message content, constant strings, shell quoting, Jinja scoping) ; v0.1.8 = **syscall stubs x86-64 détectés dans le padding + après le dernier tenseur** — parser audio NON levé (6 ERROR re-vérifiés sous 0.1.8). ③ **llama.cpp b12927→b12931** (standing 10-14) : `update_llama_cpp.py --download` (backup auto), delta 4 commits (2 CUDA-only #33384/#33383, 1 Vulkan topk_moe bias #32957, 1 rpc #32532), gate verte (GPU 9,3 %), smoke LFM2.5 Q6_K `-ngl 99 -st` **PASS 192,1 t/s** (parité b12927 : 192,8, bande 181-217). ④ **Triage veille jour** : sd-cli **master-1173-95bb623** publié (1172 validée 5/5 hier — **EN ATTENTE DÉCISION user**, entrée maintenue) ; **uv 0.13.12 toujours différé** (même cause que le 12-02 : `uvx.exe` verrouillé par un serveur MCP actif — entrée maintenue) ; sa3.cpp résolu (0 commit) ; org audio.cpp absorbé (« no new file », GigaAM-ASR/Parakeet sans DL — ASR couvert par Qwen3-ASR PROD) ; hf-trending 14 triés (NVFP4 CUDA-only SKIP ; famille Nemotron-Bolt déjà bench-rejetée 28 % §1.7x ; variants Inkling community sans besoin bench ; flint dl 0) ; comfyui-core 0.47 + kohya-ss-gui info. `maj_en_attente.json` purgé 5/7 (gardés : uv, sd-cli-1173). ⑤ **Queue nuit** : `sprite_orbit_a2_56f` = seule jambe active (prête, non exécutée, ~40-50 min gen + post, extinction auto défaut) — **lancement = GO séparé, règle 11-27**. ⑥ **Sweep token prénom (§5 « fix on sight »)** : refs voix au motif prénommé → `ref_voix.wav` / `ref_voix_norm.wav` (wav + mp3 renommés dans `output/comparatif_tts/`, zéro référence code/config — prose seule ; 3 docs vivants purgés, l'archive gelée 10-04 conservée telle quelle).
+- **2026-12-03 (GO user « finalise » puis « recheck les news + mets tout à jour + PR kilo merge delete direct ») • SCAN SÉCURITÉ GGUF FINALISÉ : PARC 100 FICHIERS = 94 CLEAN / 0 SUSPICIOUS / 0 MALICIOUS / 6 SANS VERDICT (PR #64 MERGÉE, REVUE 2 PASSES) + GGUF-RADAR 0.1.6→0.1.8 + LLAMA.CPP b12927→b12931 SMOKE PASS (192,1 t/s) + TRIAGE VEILLE JOUR + QUEUE NUIT PRÊTE (1 JAMBE, LANCEMENT GO SÉPARÉ)** — ① **Scan parc complet finalisé** : `scripts/gguf_security_scan.py` (PR #64 : commit pins session 12-02 `871d01d` + fold revue `9d0202b` — REQUEST_CHANGES 4 P1 [verdicts ERROR cachés + exit 0 mensonger, hash_index mutable, self-reuse bloqué, boucle NON-CLEAN sur fichiers supprimés] → **APPROVE**, 0 P0/P1 restant ; merge `b24c4b6` + branche supprimée, GO user « merge et delete direct ») → **100 GGUF (C:+D:) = 94 CLEAN, 0 SUSPICIOUS, 0 MALICIOUS, 6 sans verdict** (limite parser « Suspicious GGUF array length » : ACE-Step ×2, Kokoro ×2, IndexTTS2.5, Stable-Audio-3-SFX — origine officielle/PROD) ; skip prouvé **0,014 s** (100/100), reuse sha256 (2 doublons inter-disques sans re-scan : qwen3-forced-aligner C:/D:, ss_dec trellis/pixal3d), exit 1 honnête vérifié en réel (29 s, les 6 re-tentés et listés). Tracking `output/veille/gguf_security_scans.json` ; détail MEMORY_BANK §1.7ab addendum. Test suite : 21 passed / 1 failed **préexistant main** (surface CLI figée `D:/` vs disque C:/ actuel — prouvé par worktree main `1895c3a` ; PR fix dédiée à venir). ② **gguf-radar 0.1.6→0.1.8** (uv tool upgrade, changelog releases) : v0.1.7 = template check approfondi (message content, constant strings, shell quoting, Jinja scoping) ; v0.1.8 = **syscall stubs x86-64 détectés dans le padding + après le dernier tenseur** — parser audio NON levé (6 ERROR re-vérifiés sous 0.1.8). ③ **llama.cpp b12927→b12931** (standing 10-14) : `update_llama_cpp.py --download` (backup auto), delta 4 commits (2 CUDA-only #33384/#33383, 1 Vulkan topk_moe bias #32957, 1 rpc #32532), gate verte (GPU 9,3 %), smoke LFM2.5 Q6_K `-ngl 99 -st` **PASS 192,1 t/s** (parité b12927 : 192,8, bande 181-217). ④ **Triage veille jour** : sd-cli **master-1173-95bb623** publié (1172 validée 5/5 hier — **EN ATTENTE DÉCISION user**, entrée maintenue) ; **uv 0.13.12 toujours différé** (même cause que le 12-02 : `uvx.exe` verrouillé par un serveur MCP actif — entrée maintenue) ; sa3.cpp résolu (0 commit) ; org audio.cpp absorbé (« no new file », GigaAM-ASR/Parakeet sans DL — ASR couvert par Qwen3-ASR PROD) ; hf-trending 14 triés (NVFP4 CUDA-only SKIP ; famille Nemotron-Bolt déjà bench-rejetée 28 % §1.7x ; variants Inkling community sans besoin bench ; flint dl 0) ; comfyui-core 0.47 + kohya-ss-gui info. `maj_en_attente.json` purgé 5/7 (gardés : uv, sd-cli-1173). ⑤ **Queue nuit** : `sprite_orbit_a2_56f` = seule jambe active (prête, non exécutée, ~40-50 min gen + post, extinction auto défaut) — **lancement = GO séparé, règle 11-27**.
+- **2026-12-04 (nuit, GO user « Tu as le PC pour toi moi Dodo ») • RUN DE NUIT : GEN A2 56F NON-TURBO PASS (49 MIN) + POST FAIL→DIAGNOSÉ→RÉPARÉ EN MANUEL → PAGE VALIDATION PRÊTE + SHUTDOWN ANNULÉ À ~30 S DE LA FENÊTRE (LEÇON MSYS) + PR #65 MERGÉE** — ① File exécutée : anciennes jambes skip idempotent propre,  **PASS** (6980 s),  PASS,  **PASS 2938 s** (sampling 2355 s, 116-128 s/it, webm 56f écrit). ②  **FAIL rc=1 en 6 s** () — cause racine double : la jambe appelait  SANS  (défaut ) ET le script ne sauve les PNG que DANS le bloc temporal → DONE imprimé avec zéro fichier, gif_export crashe sur le dossier vide. ③ **Réparation manuelle complète (le gen 49 min était sain)** : extraction re-launchée avec le flag → **TEMPORAL REPAIR 19 339 px restaurés** (le mécanisme anti-fonte actif sur les frames flicker) → 56 RGBA →  FULL PASS (alpha mismatch 0 px, QA PASS, sheet 4096×3584) → ** 10,4 MB construite** ; marqueur post FAIL→DONE avec preuve dans run.log, SUBSTATUS + RAPPORT corrigés, page globale  (9,0 MB) rebuildée. ④ **Shutdown annulé à ~30 s de la fenêtre de grâce** : Syntaxeÿ: C:\Windows\system32\shutdown.exe [/i | /l | /s | /sg | /r | /g | /a | /p | /h | /e | /o] [/hybrid] [/soft] [/fw] [/f]
+    [/m \ordinateur][/t xxx][/d [p|u:]xx:yy [/c "commentaire"]]
+
+    Sans argument    Afficher l'aide. Cela revient  entrer /?.
+    /?         Afficher l'aide. Cela revient  n'entrer aucune option.
+    /i         Afficher l'interface utilisateur graphique (GUI).
+               Ce doit tre la premire option.
+    /l         Fermer la session. Ne peut pas tre utilis avec l'option /m
+               ou /d.
+    /s         Arrter l'ordinateur.
+    /sg        Arrtez l'ordinateur. Au dmarrage suivant, si l'authentification de redmarrage automatique
+               est active, se connecter automatiquement et verrouiller le dernier utilisateur interactif.
+               Une fois connect, redmarrez les applications inscrites.
+    /r         Arrtez compltement l'ordinateur et redmarrez-le.
+    /g         Arrter compltement et redmarrer l'ordinateur. Une fois le systme redmarr,
+               si l'authentification de redmarrage automatique est active, se 
+               automatiquement et verrouiller le dernier utilisateur interactif.
+               Une fois connect, redmarrez les applications inscrites.
+    /a         Annuler un arrt du systme.
+               Utilisable uniquement pendant le dlai imparti.
+               Regrouper avecÿ/fw pour effacer tout dmarrage en attente vers le microprogramme.
+    /p teindre l'ordinateur local sans dlai ni avertissement.
+               Peut tre utilis avec les optionsÿ/d et /f.
+    /h         Mettre l'ordinateur local en veille prolonge.
+               Utilisable avec l'optionÿ/f.
+    /hybrid    Arrte l'ordinateur et le prpare pour un dmarrage rapide.
+               Doit tre utilis avec l'optionÿ/s.
+    /fw        S'associe  l'option d'arrt pour transfrer le prochain dmarrage vers
+.               l'interface utilisateur du microprogramme.
+    /e         Documenter la raison de l'arrt inattendu d'un ordinateur.
+    /o         Accder au menu des options de dmarrage avances et redmarrer l'ordinateur.
+               Doit tre utilis avec l'optionÿ/r.
+    /m \ordinateur Spcifier l'ordinateur cible.
+    /t xxx     Dfinir la dure avant l'arrt au bout de xxx secondes
+               La plage valide est de 0  315360000 (10 ans), avec une valeur par dfaut de 30.
+               Si le dlai d'attente est suprieur  0, le paramtre /f est 
+.               est sous-entendu.
+    /c ®ÿcommentaireÿ¯ Commentaire sur la raison du redmarrage ou de l'arrt.
+               512ÿcaractres maximum autoriss.
+    /f         Forcer la fermeture des applications en cours d'excution sans prvenir les utilisateurs.
+               Le paramtre /f est implicite lorsqu'une valeur suprieure  0 est utilise.
+               est spcifi pour le paramtreÿ/t.
+    /d [p|u:]xx:yy  Fournit la raison du redmarrage ou de l'arrt.
+               p indique que le redmarrage ou l'arrt est planifi.
+               u indique que la raison est dfinie par l'utilisateur.
+               Si ni p ni u ne sont spcifis, le redmarrage ou l'arrt n'est
+.               pas planifi.
+               xx reprsente le code de raison principale (entier positif infrieur  256).
+               yy reprsente le code de raison secondaire (entier positif infrieur  65536).
+
+Raisons sur cet ordinateurÿ:
+(E = Attendu U = Inattendu P = planifi, C = dfini par le client)
+Type	Majeur	Mineur	Titre
+
+ U  	0	0	Autre (non planifi)
+E   	0	0	Autre (non planifi)
+E P 	0	0	Autre (planifi)
+ U  	0	5	Autre panneÿ: le systme ne rpond pas
+E   	1	1	Matrielÿ: maintenance (non planifie)
+E P 	1	1	Matrielÿ: maintenance (planifie)
+E   	1	2	Matrielÿ: installation (non planifie)
+E P 	1	2	Matrielÿ: installation (planifie)
+E   	2	2	Syst. d'exploit. : rcup. (non planifie)
+E P 	2	2	Syst. d'exploit. : rcup. (planifie)
+  P 	2	3	Systme d'exploitationÿ: mise  jour (planifie)
+E   	2	4	Syst. d'exploit. : reconf. (non planifie)
+E P 	2	4	Systme d'exploitationÿ: reconfiguration (planifie)
+  P 	2	16	Systme d'exploitationÿ: Service pack (Planifi)
+    	2	17	Systme d'exploitationÿ: correctif logiciel (non planifi)
+  P 	2	17	Systme d'exploitationÿ: correctif logiciel (planifi)
+    	2	18	Systme d'exploitationÿ: correctif de scurit (Non planifi)
+  P 	2	18	Systme d'exploitationÿ: correctif de scurit (Planifi)
+E   	4	1	Applicationÿ: maintenance (non planifie)
+E P 	4	1	Applicationÿ: maintenance (planifie)
+E P 	4	2	Applicationÿ: installation (planifie)
+E   	4	5	Applicationÿ: aucune rponse
+E   	4	6	Applicationÿ: instable
+ U  	5	15	chec du systmeÿ: erreur d'arrt
+ U  	5	19	Problme de scurit (non planifi)
+E   	5	19	Problme de scurit (non planifi)
+E P 	5	19	Problme de scurit (planifi)
+E   	5	20	Perte de connectivit rseau (Non planifi)
+ U  	6	11	Panne d'alimentationÿ: cordon dconnect
+ U  	6	12	Panne d'alimentationÿ: environnement
+  P 	7	0	Arrt d'une interface API hrite depuis Git Bash est **mal transcodé MSYS** (imprime l'aide au lieu d'abandonner) → forme dash  fonctionne — AGENTS.md corrigé. Extinction re-programmée après la réparation (le PC n'a pas idlé sans tâche : fix = vraie tâche, règle 11-24 respectée en esprit). ⑤ Script d'extraction fixé (sauvegarde hors du bloc temporal, mode  produit désormais les PNG non-réparés) + jambe corrigée → **PR #65** (1 ligne, revue agent APPROVE-facts après push de main pour resserer le scope — l'API compare confirme 1 commit/1 fichier) **mergée **, branche supprimée. ⑥ Au matin : **verdict user attendu sur la page A2** (visage propre pendant le tour ? orbite tenue à 56f ?) — candidat racine anti-fonte vs turbo. ⑥ **Sweep token prénom (§5 « fix on sight »)** : refs voix au motif prénommé → `ref_voix.wav` / `ref_voix_norm.wav` (wav + mp3 renommés dans `output/comparatif_tts/`, zéro référence code/config — prose seule ; 3 docs vivants purgés, l'archive gelée 10-04 conservée telle quelle).
 
 - **2026-12-02 (GO user « Go 1. 2 3. 4. » suite /news) • SD-CLI 1161→1172-d3400ce SWEEP 5/5 PASS + AUDIO.CPP v0.9.7 SMOKE GPU 3/3 PASS (UNIVERSR 20 s VULKAN DÉBLOQUÉ) + LLAMA.CPP b12776→b12927 PASS (192,8 t/s) + PYTHON/CRAFT MIS À JOUR** — ① **`sd-cli` `75b3b99` (1161) → `master-1172-d3400ce`** (`update_sd_cpp.py --download`, backup 1161 `C:\SD\backups\backup_20261202_175000\`, ancien backup 1151 tourné vers `D:\Backups_Outils\sd-cli\`, digest Win `ef958b4b…`). Delta 11 commits : `perf: optimize vulkan prefetch #2479` (Vulkan), `perf: optimize MiniMax H3 video VAE #2476`, `frame-indexed guides MiniMax-H3 #2463`, `fix LTX audio timesteps #2473`, `unify media I/O in DGL #2480` + `--dgl-arg #2488`, `Kandinsky ImageSR 2.0 #2455`, CUDA/SYCL hors périmètre. **Sweep 5/5 PASS** (`output/test_m1172/`, gate verte) : SDXL `6,92 s` (585 631 B byte-identique m1161), ESRGAN x4 `1,37 s` (5 095 112 B byte-identique), SeedVR2 `-M dgl` + `--dgl-arg` `3,62 s` + VAE `12,87 s` (1 663 547 B byte-identique), Qwen-Image-Edit `51,48 s` (2160/2160 LoRA, NIGHT word-perfect), Wan 2.2 T2V 9f `24,14 s + 23,38 s` (VP8 9f valide) — rendus inspectés, `C:\SD\README.md` mis à jour. ② **`audio.cpp` v0.9.7 (`b913f2e4`) — rattrapage smoke GPU 3/3 PASS** (`output/veille/smoke_v097/`, `ggml-cpu-alderlake.dll` + `ggml-vulkan.dll`) : `qwen3_asr` 0.6B Vulkan **RTF 0,053** (18,8× temps réel, transcript exact) ; `voix_off` chemin réel `qwen3` 1.7B Base `-16,4 LUFS` (chemin sensible AVX-512 sain) ; **re-test enveloppe UniverSR (règle 11-05) : 20 s @ 16 kHz PASS sur Vulkan (RTF 1,58 direct / 1,71 via `audio_upscale`, peak -4,18 dB, RMS -15,57 dB)** — le plafond Vulkan monte au-dessus de 20 s @ 16 kHz mais **30 s @ 16 kHz échoue encore** sur `MUL_MAT node 60` (fallback CPU toujours nécessaire). `C:\audio-cpp\README.md` mis à jour. ③ **`llama.cpp` `b12776` (`e38ea71`) → `b12927` (`765002119`)** (`update_llama_cpp.py --download`, backup b12776 `C:\llama.cpp\backups\backup_20261202_181020\`, ancien backup 11-26 tourné sur `D:\Backups_Outils\llama-cpp\`). Delta 151 commits : Vulkan FP8/scaled matmul `#29791`, Vulkan FA row-tile `#30190`, Vulkan CONV_2D/3D `#32629`, Inkling-2-Mini FA compact bias `#32898` + DFlash2 `#33073`, hardening GGUF NUL bytes `#33355`, LFM3 Hadamard `#33387`, MiniCPM5 MoE `#32644`. Smoke `LFM2.5-8B-A1B-Q6_K -ngl 99 -st` PASS : **43,1 t/s prompt / 192,8 t/s génération**. ④ **Rapides & tri veille** : Python `opentelemetry-api` `1.45.2→1.45.3` + `uvicorn` `0.54.0→0.55.0` (`uv lock --upgrade && uv sync`) ; Craft Suite `vectorcraft` `0.24.1→0.25.1` + `pdfcraft` `0.23.0→0.23.2` (SHA256 vérifiés) ; `uv` `0.13.10→0.13.12` différé hors ZCode (`uvx.exe` verrouillé par un serveur MCP actif) ; 2 repos spam ComfyUI écartés de `maj_en_attente.json` (`valorant-external-cheat-x64`, `pony-fp8-x64`).
 
