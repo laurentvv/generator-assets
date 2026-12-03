@@ -3,26 +3,26 @@
   "moteurs": {
     "sd-cli": {
       "repo": "leejet/stable-diffusion.cpp",
-      "raison_epinglage": "master-1172-d3400ce VALIDATED 5/5 legs & PINNED 2026-12-02 (GO user 'Go 1. 2 3. 4.' on /news; watch flagged master-1171-f93d45b, updater took master-1172-d3400ce published 2026-12-02; delta 75b3b99(1161)->d3400ce(1172) = 11 commits: perf optimize vulkan prefetch #2479 (TOUCHED), perf optimize MiniMax H3 video VAE #2476, feat frame-indexed guides MiniMax-H3 #2463, fix LTX per-token audio timesteps #2473, feat unify media I/O in DGL #2480 + feat(cli) --dgl-arg var override #2488 (TOUCHED - validated by SeedVR2 DGL), feat Kandinsky ImageSR 2.0 #2455, perf hunyuan_vae spatial dims #2421, CUDA/SYCL x3 outside Vulkan scope). LEGS 5/5 PASS (gate green before each, evidence output/test_m1172/, renders visually inspected): SDXL Juggernaut-XL Q8_0 split 512^2 20st exit 0 sampling 6.92s (585631 B byte-identical to m1161); ESRGAN x4 512->2048 exit 0 1.37s (5095112 B byte-identical); SeedVR2 3B INT8 via -M dgl + --dgl-arg exit 0 sampling 3.62s + VAE 12.87s (1663547 B byte-identical); Qwen-Image-Edit-2511 Q3_K_M 512^2 4st Lightning exit 0 sampling 51.48s (m1161: 50.84s = parity), 2160/2160 LoRA, MOSS->NIGHT word-perfect; Wan 2.2 T2V Q4_K_M dual High/LowNoise 480x320 9f 4st exit 0 sampling 24.14s + 23.38s, VAE 2.07s, valid VP8 9f webm. Rollback: backups/backup_20261202_175000 = master-1161 (master-1151 backup rotated to D:/Backups_Outils/sd-cli/).",
+      "raison_epinglage": "master-1173-95bb623 VALIDATED 5/5 legs & PINNED 2026-12-03 (GO user 'GO 1. 2. 3.' on /news; delta d3400ce(1172)->95bb623(1173) = 1 commit: feat add Nucleus-Image Sparse MoE 17B support #2315, additive arch support, no CLI break, no Vulkan perf change; note the watch notes file listed d3400ce too but it was already installed+validated on 1172). Integrity gate: zip sha256 = official GH digest (0cd1da6f...), and sd-cli.exe/ggml-vulkan.dll/webm.dll/ggml-base.dll byte-compared identical to a fresh unzip of that zip. LEGS 5/5 PASS (gate green before each, evidence output/test_m1173/, renders visually inspected): SDXL Juggernaut-XL Q8_0 split 512^2 20st exit 0 sampling 6.87s (m1172: 6.92s); ESRGAN x4 512->2048 exit 0 1.37s (= m1172); SeedVR2 3B INT8 -M dgl exit 0 sampling 3.45s + VAE 13.27s (m1172: 3.62s+12.87s); Qwen-Image-Edit-2511 Q3_K_M 512^2 4st Lightning exit 0 sampling 52.15s (parity), 2160/2160 LoRA, MOSS->NIGHT word-perfect; Wan 2.2 T2V Q4_K_M dual High/LowNoise 480x320 9f 4st exit 0 sampling 16.22s+33.12s (total 49.3s vs m1172 47.5s = +3.8% high/low split differs, envelope ok), VAE 1.98s, valid VP8 9f webm (ffmpeg decode clean). Rollback: backups/backup_20261203_122040 = master-1172 (m1161 backup from 12-02 to rotate to D:/Backups_Outils/sd-cli/).",
       "plateformes": {
         "windows": {
-          "epingle": "master-1172-d3400ce",
-          "asset": "sd-master-d3400ce-bin-win-vulkan-x64.zip",
-          "sha256": "ef958b4b19959c0147542c4eb67db130241b152003e1579fa9c95145c8a6846b",
+          "epingle": "master-1173-95bb623",
+          "asset": "sd-master-95bb623-bin-win-vulkan-x64.zip",
+          "sha256": "0cd1da6fd75e941f0b7475a626b6dbd194a43f8509fee5faed23fc6faba4c21d",
           "sous_dossier": "SD",
           "exe": "sd-cli.exe"
         },
         "linux": {
-          "epingle": "master-1172-d3400ce",
-          "asset": "sd-master-d3400ce-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip",
-          "sha256": "17db67a3f0466d1ad94d023f892ef8b2c6e5cfa4b351a67a27016281a9c97735",
+          "epingle": "master-1173-95bb623",
+          "asset": "sd-master-95bb623-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip",
+          "sha256": "8338d2e3b24091a808519b0fa468896b45faf685f96659357bb435ea47399632",
           "sous_dossier": "sd-cli",
           "exe": "sd-cli"
         },
         "macos-arm64": {
-          "epingle": "master-1172-d3400ce",
-          "asset": "sd-master-d3400ce-bin-Darwin-macOS-26.7.2-arm64.zip",
-          "sha256": "e27ad5c04ecbc309dcc92e2394cff04f42bd5371dadc2aa3271b83f2ce16a632",
+          "epingle": "master-1173-95bb623",
+          "asset": "sd-master-95bb623-bin-Darwin-macOS-26.7.2-arm64.zip",
+          "sha256": "b259563b225bdc04ee441d3111818e4d56a38ff283ffa1c9c3269a505e76099c",
           "sous_dossier": "sd-cli",
           "exe": "sd-cli"
         }
