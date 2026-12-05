@@ -3,26 +3,26 @@
   "moteurs": {
     "sd-cli": {
       "repo": "leejet/stable-diffusion.cpp",
-      "raison_epinglage": "master-1187-5fdf590 VALIDATED 5/5 legs & PINNED 2026-12-04 (installed 12-03 with SHA256/byte-compare verified, sweep deferred on a busy GPU; validated next morning on a free window. Delta 95bb623(1173)->5fdf590(1187) = 14 commits, relevant: perf prefetch file-backed weights during segmented execution #2505, feat sd_device_memory query #2483, fix skip GPU budget queries CPU-only #2496, fix detached tensor op probe #2498; out of scope: VAE >=2048^2 CUDA/HIP-only #2492, server-only #2447/#2508, macOS CI, PuLID/LoKR/docs). Integrity gate: zip sha256 = official GH digest (07785ae8...), sd-cli.exe/ggml-vulkan.dll/webm.dll/ggml-base.dll byte-compared identical at install (12-03). LEGS 5/5 PASS (gate green before each, evidence output/test_m1187/, renders visually inspected): SDXL Juggernaut-XL Q8_0 split 512^2 20st exit 0 sampling 6.70s (m1173: 6.87s) PNG BYTE-IDENTICAL to m1173; ESRGAN x4 512->2048 exit 0 PNG BYTE-IDENTICAL to m1173; SeedVR2 3B INT8 -M dgl exit 0 sampling 3.45s + VAE 12.86s (parity m1173 3.45+13.27); Qwen-Image-Edit-2511 Q3_K_M 512^2 4st Lightning exit 0 sampling 49.49s (m1173: 52.15s), 2160/2160 LoRA, MOSS->NIGHT word-perfect (inspected); Wan 2.2 T2V Q4_K_M dual 480x320 9f 4st exit 0 sampling 31.23s + VAE 1.96s, webm 276040 B = EXACT m1173 size (deterministic). Rollback: backups/backup_20261203_212110 = master-1173 (older m1172 backup rotated to D:/Backups_Outils/sd-cli/).",
+      "raison_epinglage": "master-1195-f036d77 VALIDATED 5/5 legs & PINNED 2026-12-05 (installed same day, gate green throughout, SHA256/byte-compare verified. Delta 5fdf590(1187)->f036d77(1195) = 8 commits, relevant: fix register preview callback in DGL mode #2503 (SeedVR2 template path), fix allow allocations after advisory memory prechecks #2519 (commit-charge headroom), fix restrict INT8 dot fallback to unsupported BLAS calls #2524, fix only normalize wav2vec2 input when the model config asks for it #2518, fix include WebP encoder declarations when WebM disabled #2521; out of scope: HIP INT8 convrot #2516, SYCL batched CFG white images #2522, Nucleus-Image checkpoint docs #2511). Integrity gate: zip sha256 = official GH digest (2f5baa15...), sd-cli.exe/ggml-vulkan.dll/webm.dll/ggml-base.dll byte-compared identical at install (12-05). LEGS 5/5 PASS (gate green before each, evidence output/test_m1195/, renders visually inspected): SDXL Juggernaut-XL Q8_0 split 512^2 20st exit 0 sampling 6.94s (m1187: 6.70s) PNG BYTE-IDENTICAL to m1187; ESRGAN x4 512->2048 exit 0 PNG BYTE-IDENTICAL to m1187; SeedVR2 3B INT8 -M dgl exit 0 VAE encode 4.07s + decode 12.90s (parity m1187 12.86s); Qwen-Image-Edit-2511 Q3_K_M 512^2 4st Lightning exit 0 sampling 52.38s (m1187: 49.49s), PNG BYTE-IDENTICAL to m1187 (MOSS->NIGHT word-perfect inherited); Wan 2.2 T2V Q4_K_M dual 480x320 9f 4st exit 0 sampling 15.41s + 31.77s + VAE 2.03s, webm 276040 B = EXACT m1187 size (deterministic container). Rollback: backups/backup_20261205_113922 = master-1187 (older m1173 backup rotated to D:/Backups_Outils/sd-cli/).",
       "plateformes": {
         "windows": {
-          "epingle": "master-1187-5fdf590",
-          "asset": "sd-master-5fdf590-bin-win-vulkan-x64.zip",
-          "sha256": "07785ae8fef20da5ed7f604122826d65a9842745a7e76f02e53c539754243080",
+          "epingle": "master-1195-f036d77",
+          "asset": "sd-master-f036d77-bin-win-vulkan-x64.zip",
+          "sha256": "2f5baa151464545569d28b6c930aae47af92354aa0089e988151b1659279cfd2",
           "sous_dossier": "SD",
           "exe": "sd-cli.exe"
         },
         "linux": {
-          "epingle": "master-1187-5fdf590",
-          "asset": "sd-master-5fdf590-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip",
-          "sha256": "e370e488d57e03c1ae74af099605ec246c4b2a1a9e72bc490a32aa77184848c6",
+          "epingle": "master-1195-f036d77",
+          "asset": "sd-master-f036d77-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip",
+          "sha256": "68418cb70653af6d5e191d34d2b1cc1a3c442653bf35013ad4ef59edd9461f85",
           "sous_dossier": "sd-cli",
           "exe": "sd-cli"
         },
         "macos-arm64": {
-          "epingle": "master-1187-5fdf590",
-          "asset": "sd-master-5fdf590-bin-Darwin-macOS-26.7.2-arm64.zip",
-          "sha256": "ded0806d2fb5e9246787cc3081713b4c47ca847e414099b1e6b1bd9a7ee1234a",
+          "epingle": "master-1195-f036d77",
+          "asset": "sd-master-f036d77-bin-Darwin-macOS-26.7.2-arm64.zip",
+          "sha256": "58cecd47f311c3f9f631481103088360df01aa0d11dc3aaea9b57f8861efc79a",
           "sous_dossier": "sd-cli",
           "exe": "sd-cli"
         }
