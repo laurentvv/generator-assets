@@ -23,6 +23,7 @@ When an update is decided: follow the "🔄 Update process" section of AGENTS.md
 (one component at a time, smoke test, READMEs, rollback).
 """
 
+import functools
 import json
 import os
 import re
@@ -55,9 +56,32 @@ COMFYUI_REPOS_SURVEILLES = [
 ]
 
 
+@functools.lru_cache(maxsize=1)
+def _github_headers() -> dict:
+    """Headers for api.github.com calls: authenticated when a token is available
+    (GITHUB_TOKEN env var, then the gh CLI auth) to avoid the 60 req/h anonymous
+    IP quota the watch itself can drain; falls back to anonymous gracefully.
+    Memoized: one gh subprocess spawn per run instead of one per call site."""
+    headers = {"User-Agent": "generator-assets-veille/1.0",
+               "Accept": "application/vnd.github.v3+json"}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token:
+        try:
+            res = subprocess.run(
+                ["gh", "auth", "token"], capture_output=True, text=True, timeout=8)
+            if res.returncode == 0 and res.stdout.strip():
+                token = res.stdout.strip()
+        except Exception:
+            pass
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
 def _github_derniere_release(repo: str) -> dict:
     """Latest release of a GitHub repo (tag, name, date, full notes)."""
-    r = requests.get(f"https://api.github.com/repos/{repo}/releases/latest", timeout=30)
+    r = requests.get(f"https://api.github.com/repos/{repo}/releases/latest",
+                     headers=_github_headers(), timeout=30)
     r.raise_for_status()
     donnees = r.json()
     return {"tag": donnees.get("tag_name", "?"), "nom": donnees.get("name", ""),
@@ -82,7 +106,7 @@ def _commits_entre(repo: str, ref_avant: str, ref_apres: str, limite: int = 40) 
     section when an upstream release has no body (sd-cli master snapshots)."""
     try:
         r = requests.get(f"https://api.github.com/repos/{repo}/compare/{ref_avant}...{ref_apres}",
-                         timeout=30)
+                         headers=_github_headers(), timeout=30)
         r.raise_for_status()
         commits = r.json().get("commits", [])
         lignes = [f"- {c['sha'][:7]} {c['commit']['message'].splitlines()[0]}"
@@ -134,7 +158,8 @@ def _derniere_version_lunarg_sdk():
 def _github_dernier_tag(repo: str):
     """Latest tag of a GitHub repo (projects without "releases", e.g. Blender)."""
     try:
-        r = requests.get(f"https://api.github.com/repos/{repo}/tags?per_page=1", timeout=30)
+        r = requests.get(f"https://api.github.com/repos/{repo}/tags?per_page=1",
+                         headers=_github_headers(), timeout=30)
         r.raise_for_status()
         donnees = r.json()
         return donnees[0]["name"] if donnees else None
@@ -352,7 +377,8 @@ def veille() -> tuple:
                            capture_output=True, text=True, timeout=30)
         m = re.search(r"ffmpeg version (\d+\.\d+(\.\d+)?)", r.stdout or "")
         installee = m.group(1) if m else "?"
-        r = requests.get("https://api.github.com/repos/FFmpeg/FFmpeg/tags?per_page=100", timeout=30)
+        r = requests.get("https://api.github.com/repos/FFmpeg/FFmpeg/tags?per_page=100",
+                         headers=_github_headers(), timeout=30)
         r.raise_for_status()
         tags = [t["name"] for t in r.json()]
         versions = sorted(
@@ -553,7 +579,7 @@ def veille() -> tuple:
     try:
         r = requests.get(
             "https://api.github.com/repos/betweentwomidnights/sa3.cpp/commits?per_page=1",
-            timeout=30)
+            headers=_github_headers(), timeout=30)
         r.raise_for_status()
         commit = r.json()[0]
         sha, sujet = commit["sha"][:7], (commit["commit"]["message"] or "").split("\n")[0][:90]
@@ -584,7 +610,7 @@ def veille() -> tuple:
     try:
         r = requests.get(
             "https://api.github.com/repos/ServeurpersoCom/qwentts.cpp/commits?per_page=1",
-            timeout=30)
+            headers=_github_headers(), timeout=30)
         r.raise_for_status()
         commit_amont = r.json()[0]
         sha = commit_amont["sha"][:7]
@@ -641,7 +667,7 @@ def veille() -> tuple:
         pre_tag = None
         try:
             r = requests.get("https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=1",
-                             timeout=30)
+                             headers=_github_headers(), timeout=30)
             r.raise_for_status()
             pre = (r.json() or [{}])[0]
             pre_tag = pre.get("tag_name")
@@ -746,7 +772,8 @@ def veille() -> tuple:
 
     for nom_court, repo_comfy in COMFYUI_REPOS_SURVEILLES:
         try:
-            r = requests.get(f"https://api.github.com/repos/{repo_comfy}/commits?per_page=1", timeout=30)
+            r = requests.get(f"https://api.github.com/repos/{repo_comfy}/commits?per_page=1",
+                             headers=_github_headers(), timeout=30)
             r.raise_for_status()
             commit = r.json()[0]
             sha, sujet = commit["sha"][:7], (commit["commit"]["message"] or "").split("\n")[0][:90]
@@ -769,7 +796,7 @@ def veille() -> tuple:
         r = requests.get("https://api.github.com/search/repositories",
                          params={"q": f"topic:comfyui created:>{fenetre}",
                                  "sort": "stars", "order": "desc", "per_page": 20},
-                         timeout=30)
+                         headers=_github_headers(), timeout=30)
         r.raise_for_status()
         top = r.json().get("items", [])
         deja_vus = etat.get("comfyui_nouveaux_repos", {}).get("repos")
