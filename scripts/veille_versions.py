@@ -23,6 +23,7 @@ When an update is decided: follow the "🔄 Update process" section of AGENTS.md
 (one component at a time, smoke test, READMEs, rollback).
 """
 
+import functools
 import json
 import os
 import re
@@ -55,10 +56,12 @@ COMFYUI_REPOS_SURVEILLES = [
 ]
 
 
+@functools.lru_cache(maxsize=1)
 def _github_headers() -> dict:
     """Headers for api.github.com calls: authenticated when a token is available
     (GITHUB_TOKEN env var, then the gh CLI auth) to avoid the 60 req/h anonymous
-    IP quota the watch itself can drain; falls back to anonymous gracefully."""
+    IP quota the watch itself can drain; falls back to anonymous gracefully.
+    Memoized: one gh subprocess spawn per run instead of one per call site."""
     headers = {"User-Agent": "generator-assets-veille/1.0",
                "Accept": "application/vnd.github.v3+json"}
     token = os.environ.get("GITHUB_TOKEN", "").strip()
