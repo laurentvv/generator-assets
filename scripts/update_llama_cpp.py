@@ -115,15 +115,32 @@ def obtenir_version_locale(install_dir: Path) -> Dict[str, Optional[str]]:
     return info
 
 
+def obtenir_token_github() -> Optional[str]:
+    """Resolves a GitHub API token: GITHUB_TOKEN env var first, then the gh CLI auth."""
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        return token
+    try:
+        res = subprocess.run(
+            ["gh", "auth", "token"], capture_output=True, text=True, timeout=8
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return res.stdout.strip()
+    except Exception:
+        pass
+    return None
+
+
 def requete_github_api(url: str) -> Optional[any]:
-    """Performs a GET request against the GitHub API with error handling."""
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "generator-assets-llama-updater/1.0",
-            "Accept": "application/vnd.github.v3+json"
-        }
-    )
+    """Performs an authenticated GET request against the GitHub API with error handling."""
+    headers = {
+        "User-Agent": "generator-assets-llama-updater/1.0",
+        "Accept": "application/vnd.github.v3+json"
+    }
+    token = obtenir_token_github()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=12) as response:
             return json.loads(response.read().decode("utf-8"))
