@@ -159,7 +159,7 @@ def upload_image(port: int, image_path: str) -> Tuple[str, str]:
     parts.append(
         (
             f'--{boundary}\r\nContent-Disposition: form-data; name="image"; '
-            f'filename="{source.name}"\r\nContent-Type: application/octet-stream'
+            f'filename="{urllib.parse.quote(source.name)}"\r\nContent-Type: application/octet-stream'
             "\r\n\r\n"
         ).encode("utf-8")
     )
@@ -226,8 +226,16 @@ def _queue_and_wait(port: int, graph: Dict[str, Any]) -> Dict[str, Any]:
         data=json.dumps({"prompt": graph, "client_id": "comfy_pbr"}).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        prompt_id = json.loads(response.read())["prompt_id"]
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            prompt_id = json.loads(response.read())["prompt_id"]
+    except urllib.error.HTTPError as error:
+        # A bare HTTPError 400 loses ComfyUI's JSON error body (e.g. node
+        # renamed by a custom-node update) - surface it for diagnosability.
+        detail = error.read().decode("utf-8", errors="replace")[:1000]
+        raise RuntimeError(
+            f"ComfyUI rejected the prompt (HTTP {error.code}): {detail}"
+        ) from error
 
     start = time.monotonic()
     while time.monotonic() - start < _QUEUE_TIMEOUT_S:

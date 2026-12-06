@@ -231,8 +231,6 @@ Pulls **CC0 assets from [blendkit.com](https://www.blenderkit.com)** (the librar
 
 ---
 
-### 👤 2. Humanoid 3D Characters & Wardrobe (MakeHuman / MPFB2)
-
 #### 1.9. `image_vers_pbr` — Six-Map PBR Sets from Existing Images (ComfyUI Headless)
 * **Process**:
   1. Accepts one image or a whole directory (stem-collision guard, same contract as `image_vers_svg`).
@@ -250,6 +248,8 @@ Pulls **CC0 assets from [blendkit.com](https://www.blenderkit.com)** (the librar
   # Batch a directory with de-lighting and stronger relief:
   uv run python main.py -w image_vers_pbr -i output/textures/ --pbr-delight-strength 0.6 --pbr-normal-strength 3.0
   ```
+
+### 👤 2. Humanoid 3D Characters & Wardrobe (MakeHuman / MPFB2)
 
 #### 2.1. `character3d` / `character_makeup` — 100% Automatic Pipeline: AI Portrait → Blender 3D Body (.blend, .glb, MakeUp, Shaders, Cycles Renders)
 
