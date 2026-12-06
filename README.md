@@ -216,6 +216,7 @@ uv run python main.py -w <workflow_name> [options]
 | **`upscale`** | AI Super-Resolution: ESRGAN Vulkan (alpha preserved) or **SeedVR2 3B** (`--upscale-mode seedvr2`) for images & video (auto QC gate, `--skip-qc` to override) | `uv run python main.py -w upscale -i clip.mp4 --upscale-mode seedvr2 --factor 2` | [Specs](docs/workflows_reference.md#52-upscale--4k-ai-super-resolution-esrgan-vulkan) |
 | **`ocr_image`** | Local OCR on images & screenshots (MiniCPM-OCR-1.0 via llama-server — FR/EN, ~4 s/page, ~2 GB VRAM) | `uv run python main.py -w ocr_image -i screenshot.png` | [Specs](docs/workflows_reference.md#422-ocr_image--local-ocr-on-images--screenshots-minicpm-ocr-10-via-llamaserver) |
 | **`image_vers_svg`** | Raster→SVG vectorizer (Unlimited-SVG 3.3B MoE via llama-server — stylized editable vectors, ≥1024 px auto-upscale, resvg PNG preview; NOT for precise polygon icons) | `uv run python main.py -w image_vers_svg -i keyframe.png --seed 42` | [Specs](docs/workflows_reference.md#311-image_vers_svg--rastersvg-vectorizer-unlimited-svg-llamaserver) |
+| **`image_vers_pbr`** | Six-map PBR sets (base/depth/normal/roughness/metalness/AO) from existing textures (ComfyUI headless CPU, AI-free tensor math, 0 VRAM; metalness = weak heuristic map — `material3d` stays the PROD Godot path) | `uv run python main.py -w image_vers_pbr -i keyframe.png -d output/pbr_pack` | [Specs](docs/workflows_reference.md#19-image_vers_pbr--six-map-pbr-sets-from-existing-images-comfyui-headless) |
 
 ---
 
@@ -304,7 +305,7 @@ Measured on the reference park: **100 GGUF files = 94 CLEAN, 0 suspicious, 0 mal
 ### 🌐 The Full-Python Web Console & `web-assets` Bridge
 Prefer a visual dashboard over the CLI? Run `uv run python -m server`:
 - Built with **FastAPI + Jinja2 + HTMX** (zero Node.js, zero npm, zero React bloat).
-- Automatically inspects all 80 workflows and generates interactive forms.
+- Automatically inspects all 81 workflows and generates interactive forms.
 - Features a **serialized GPU run queue** with automatic system load checks.
 - Live log streaming (SSE), media gallery, and model inventory.
 - **`web-assets` library integration**: resolve AI-eligible audio/image references (`--ref-lib`) or PBR material packs (`--from-lib`, `--pbr-group`) with `NO_AI` strictly excluded, and trigger optional library re-indexing via `--scan-web-assets`.

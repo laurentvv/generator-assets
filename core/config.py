@@ -57,6 +57,12 @@ DEFAULT_SD_CLI_LTX = os.getenv("SD_CLI_LTX_PATH", r"C:\SD\sd-cli.exe")
 DEFAULT_SD_DIR = os.getenv("SD_DIR", r"C:\SD")
 DEFAULT_SD_SOURCE_DIR = os.getenv("SD_SOURCE_DIR", r"C:\GIT\stable-diffusion.cpp")
 DEFAULT_AUDIOCPP_CLI = os.getenv("AUDIOCPP_PATH", r"C:\audio-cpp\audiocpp_cli.exe")
+# Headless ComfyUI install (source checkout + .venv) used by image_vers_pbr to
+# drive the ComfyUI-PBR-Material-Generator node through the real HTTP API.
+# The PBR node runs pure tensor math: the workflow launches the server in
+# --cpu mode by default (no VRAM contention with the C++ engines).
+DEFAULT_COMFYUI_DIR = os.getenv("COMFYUI_DIR", r"C:\ComfyUI")
+DEFAULT_COMFYUI_PYTHON = os.getenv("COMFYUI_PYTHON", r"C:\ComfyUI\.venv\Scripts\python.exe")
 # Shared eSpeak-ng runtime for kokoro_tts on the release audio.cpp binary —
 # the release zips ship no espeak (MEMORY_BANK §1.21): the binary loads the
 # DLL only through these env vars (same paths as the ai-doc2video bridge,
@@ -955,6 +961,19 @@ def verifier_prerequis_workflow(workflow: str, config: Optional[dict] = None) ->
             ("Unlimited-SVG model", DEFAULT_USVG_MODEL),
             ("Unlimited-SVG mmproj", DEFAULT_USVG_MMPROJ),
         ],
+        "image_vers_pbr": [
+            ("ComfyUI install", DEFAULT_COMFYUI_DIR),
+            ("ComfyUI python", DEFAULT_COMFYUI_PYTHON),
+            (
+                "PBR custom node",
+                os.path.join(
+                    DEFAULT_COMFYUI_DIR,
+                    "custom_nodes",
+                    "ComfyUI-PBR-Material-Generator",
+                    "pbr_material_node.py",
+                ),
+            ),
+        ],
         "open_water": [("open-water repo", DEFAULT_OPEN_WATER_DIR), ("ffmpeg", ff)],
         "gif_export": [("ffmpeg", ff)],
         "beat_sync": [("ffmpeg", ff)],
@@ -1100,6 +1119,7 @@ _WORKFLOW_LICENCE_MAP: dict[str, tuple[str, str, Optional[str]]] = {
     "open_water": (LICENCE_COMMERCIAL, "MIT (open-water WebGL2 procedural)", None),
     "ocr_image": (LICENCE_COMMERCIAL, "Apache-2.0 (MiniCPM-OCR-1.0)", None),
     "image_vers_svg": (LICENCE_COMMERCIAL, "MIT (baidu/Unlimited-SVG + markldn GGUF quant)", None),
+    "image_vers_pbr": (LICENCE_COMMERCIAL, "Apache-2.0 (aimpowerment/ComfyUI-PBR-Material-Generator, no model weights)", None),
     "ocr_pdf": (LICENCE_COMMERCIAL, "Apache-2.0 (MiniCPM-OCR-1.0)", None),
     "mesh3d": (LICENCE_COMMERCIAL, "Permissive procedural Blender generation", None),
     "upscale": (LICENCE_COMMERCIAL, "BSD-3 / MIT / Apache-2.0 (RealESRGAN / 4x-UltraSharp / SeedVR2 / Lanczos)", None),
