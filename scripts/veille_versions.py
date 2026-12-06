@@ -396,16 +396,18 @@ def veille() -> tuple:
             rapport.ajouter("✅", "arbor-repo", "Stability-AI/arbor: no new commit")
         else:
             rapport.ajouter("✅", "arbor-repo", f"baseline recorded: Stability-AI/arbor @ {sha}")
-        etat["arbor_repo"] = {"sha": sha}
+        if commits:
+            # never persist a "?" placeholder: retry the baseline on the next run
+            etat["arbor_repo"] = {"sha": sha}
     except Exception as e:
         rapport.ajouter("⚠️", "arbor-repo", f"check impossible: {e}")
 
-    # Port signal: any issue/PR mentioning arbor on the trellis.cpp mainline
-    # (the C++/GGML runtime of the family — a port there would unlock
+    # Port signal: any OPEN issue/PR mentioning arbor on the trellis.cpp
+    # mainline (the C++/GGML runtime of the family — a port there would unlock
     # `mesh_ia --mesh-moteur arbor`; 0 match at eval time 2026-12-06).
     try:
         r = requests.get("https://api.github.com/search/issues",
-                         params={"q": "arbor repo:pwilkin/trellis.cpp", "per_page": 5},
+                         params={"q": "arbor is:open repo:pwilkin/trellis.cpp", "per_page": 5},
                          headers=_github_headers(), timeout=30)
         r.raise_for_status()
         reponse = r.json()
