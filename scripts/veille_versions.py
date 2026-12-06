@@ -371,6 +371,86 @@ def veille() -> tuple:
     except Exception as e:
         rapport.ajouter("⚠️", "trellis-gguf", f"check impossible: {e}")
 
+    # ---------------------------------------- arbor (Stability-AI, eval §1.75)
+    # 3D generation with explicit geometry constraints (hull/avoid/touch) on a
+    # frozen TRELLIS.2 XL: NOT runnable here (PyTorch + CUDA + Linux/NVIDIA
+    # only — MEMORY_BANK §1.75). Watch-only, three signals: new upstream
+    # commits; a possible trellis.cpp port (integration trigger for
+    # `mesh_ia --mesh-moteur arbor`, Pixal3D precedent §1.70/§1.72); new
+    # weight files on HF (a GGUF conversion would land there → gguf-radar
+    # scan + disk-space check BEFORE any staging).
+    try:
+        r = requests.get("https://api.github.com/repos/Stability-AI/arbor/commits?per_page=1",
+                         headers=_github_headers(), timeout=30)
+        r.raise_for_status()
+        commits = r.json()
+        sha = commits[0]["sha"][:8] if commits else "?"
+        sujet = (commits[0]["commit"]["message"].splitlines() or ["?"])[0][:60] if commits else "?"
+        deja_vu = etat.get("arbor_repo", {}).get("sha")
+        if deja_vu and sha != deja_vu:
+            rapport.ajouter("🆕", "arbor-repo",
+                            f"new commit(s) on Stability-AI/arbor: {sujet} — re-eval candidate "
+                            f"(MEMORY_BANK §1.75: runtime SKIP here, trellis.cpp port = "
+                            f"integration trigger)")
+        elif deja_vu:
+            rapport.ajouter("✅", "arbor-repo", "Stability-AI/arbor: no new commit")
+        else:
+            rapport.ajouter("✅", "arbor-repo", f"baseline recorded: Stability-AI/arbor @ {sha}")
+        etat["arbor_repo"] = {"sha": sha}
+    except Exception as e:
+        rapport.ajouter("⚠️", "arbor-repo", f"check impossible: {e}")
+
+    # Port signal: any issue/PR mentioning arbor on the trellis.cpp mainline
+    # (the C++/GGML runtime of the family — a port there would unlock
+    # `mesh_ia --mesh-moteur arbor`; 0 match at eval time 2026-12-06).
+    try:
+        r = requests.get("https://api.github.com/search/issues",
+                         params={"q": "arbor repo:pwilkin/trellis.cpp", "per_page": 5},
+                         headers=_github_headers(), timeout=30)
+        r.raise_for_status()
+        reponse = r.json()
+        total = int(reponse.get("total_count", 0))
+        deja_vu = etat.get("arbor_port", {}).get("total")
+        if deja_vu is not None and total > deja_vu:
+            titres = "; ".join(f"#{i['number']} {i['title'][:50]}"
+                               for i in reponse.get("items", [])[:3])
+            rapport.ajouter("🆕", "arbor-port",
+                            f"{total} issue(s)/PR(s) 'arbor' on pwilkin/trellis.cpp "
+                            f"(baseline {deja_vu}): {titres} — possible constrained-3D port → "
+                            f"check BEFORE the next trellis.cpp update (mesh_ia --mesh-moteur arbor)")
+        elif deja_vu is not None:
+            rapport.ajouter("✅", "arbor-port",
+                            f"no port signal ({total} 'arbor' match on pwilkin/trellis.cpp)")
+        else:
+            rapport.ajouter("✅", "arbor-port",
+                            f"baseline recorded: {total} 'arbor' match on pwilkin/trellis.cpp")
+        etat["arbor_port"] = {"total": total}
+    except Exception as e:
+        rapport.ajouter("⚠️", "arbor-port", f"check impossible: {e}")
+
+    # HF weights: new files on StabilityLabs/arbor (adapter update or GGUF
+    # conversion; ~3.95 GB current baseline over the frozen TRELLIS.2 XL base).
+    try:
+        r = requests.get("https://huggingface.co/api/models/StabilityLabs/arbor/tree/main?recursive=true",
+                         timeout=30)
+        r.raise_for_status()
+        fichiers = sorted(item["path"] for item in r.json()
+                          if item.get("type") == "file"
+                          and item["path"].endswith((".gguf", ".safetensors", ".bin")))
+        deja_vus = set(etat.get("arbor_hf", {}).get("fichiers", fichiers))
+        nouveaux = [f for f in fichiers if f not in deja_vus]
+        if nouveaux:
+            rapport.ajouter("🆕", "arbor-hf",
+                            f"new weight file(s) on StabilityLabs/arbor: {', '.join(nouveaux)} — "
+                            f"possible adapter update or GGUF conversion → gguf-radar scan + "
+                            f"disk-space check BEFORE staging (§1.75: runtime SKIP here)")
+        else:
+            rapport.ajouter("✅", "arbor-hf",
+                            f"{len(fichiers)} weight file(s), none new (StabilityLabs/arbor)")
+        etat["arbor_hf"] = {"fichiers": fichiers}
+    except Exception as e:
+        rapport.ajouter("⚠️", "arbor-hf", f"check impossible: {e}")
+
     # ------------------------------------------------------- FFmpeg (GitHub tags)
     try:
         r = subprocess.run([r"C:\ffmpeg\dist\bin\ffmpeg.exe", "-version"],
