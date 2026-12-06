@@ -34,7 +34,7 @@ WORKFLOW_FAMILY = {
     "prepa_i2v": "video", "ocr_pdf": "utils", "rapport_deck": "utils", "son_convertir": "voice", "projet_montage": "video",
     "material3d": "textures3d", "mesh3d": "textures3d", "mesh_ia": "textures3d",
     "voxel3d": "textures3d", "skybox": "textures3d", "turnaround3d": "textures3d",
-    "flowmap": "textures3d", "asset_blendkit": "textures3d",
+    "flowmap": "textures3d", "asset_blendkit": "textures3d", "image_vers_pbr": "textures3d",
     "character3d": "characters", "character_makeup": "characters",
     "makehuman_clothes": "characters", "outfit": "characters",
     "pose_control": "characters", "animal_godot": "characters", "dance_sheet": "characters",
@@ -229,6 +229,8 @@ WORKFLOW_META = {
     },
     "ocr_image": {"primary": ["input", "ocr_consigne"], "estimate": "≈5 s/page (GPU, ~2 GB VRAM)", "heavy": False},
     "image_vers_svg": {"primary": ["input", "temp", "seed"], "estimate": "≈1–33 s/image (GPU, ~4-5 GB VRAM)", "heavy": False},
+    "image_vers_pbr": {"primary": ["input", "pbr_delight_strength", "pbr_normal_strength"], "estimate": "≈0.5–2 s/image + ~20 s headless server (CPU, 0 VRAM)", "heavy": False,
+                       "warnings": ["Metalness = weak heuristic map (default strength 0 = black); hero materials deserve hand-authored maps."]},
     "audio_upscale": {"primary": ["upsr_variante", "upsr_rate"], "estimate": "CPU RTF ~13 (minutes)", "warnings": ["Mono output; refuses input > 24 kHz (§1.27)."]},
     "audio_restaure": {"primary": ["restore_engine", "restore_chunk", "restore_overlap"], "estimate": "≈seconds (Vulkan RTF ~0.5)", "warnings": ["RE-USE: speech only; Apollo: 44.1 kHz general polish with -1.0 dBTP guard."]},
     "music_bg": {

@@ -331,6 +331,17 @@
  ],
  [
   [
+   "--comfy-gpu"
+  ],
+  "comfy_gpu",
+  "_StoreTrueAction",
+  "False",
+  null,
+  0,
+  null
+ ],
+ [
+  [
    "--continue-on-error"
   ],
   "continue_on_error",
@@ -1836,6 +1847,72 @@
  ],
  [
   [
+   "--pbr-ao-radius"
+  ],
+  "pbr_ao_radius",
+  "_StoreAction",
+  "8",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
+   "--pbr-ao-strength"
+  ],
+  "pbr_ao_strength",
+  "_StoreAction",
+  "1.2",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
+   "--pbr-delight-strength"
+  ],
+  "pbr_delight_strength",
+  "_StoreAction",
+  "0.0",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
+   "--pbr-depth-contrast"
+  ],
+  "pbr_depth_contrast",
+  "_StoreAction",
+  "1.0",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
+   "--pbr-depth-smoothness"
+  ],
+  "pbr_depth_smoothness",
+  "_StoreAction",
+  "1",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
+   "--pbr-detail-mix"
+  ],
+  "pbr_detail_mix",
+  "_StoreAction",
+  "0.35",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
    "--pbr-engine"
   ],
   "pbr_engine",
@@ -1859,6 +1936,105 @@
   null,
   null,
   null
+ ],
+ [
+  [
+   "--pbr-invert-depth"
+  ],
+  "pbr_invert_depth",
+  "_StoreTrueAction",
+  "False",
+  null,
+  0,
+  null
+ ],
+ [
+  [
+   "--pbr-invert-normal-y"
+  ],
+  "pbr_invert_normal_y",
+  "_StoreTrueAction",
+  "False",
+  null,
+  0,
+  null
+ ],
+ [
+  [
+   "--pbr-invert-roughness"
+  ],
+  "pbr_invert_roughness",
+  "_StoreTrueAction",
+  "False",
+  null,
+  0,
+  null
+ ],
+ [
+  [
+   "--pbr-metalness-strength"
+  ],
+  "pbr_metalness_strength",
+  "_StoreAction",
+  "0.0",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
+   "--pbr-metalness-threshold"
+  ],
+  "pbr_metalness_threshold",
+  "_StoreAction",
+  "0.65",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
+   "--pbr-normal-blur"
+  ],
+  "pbr_normal_blur",
+  "_StoreAction",
+  "0",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
+   "--pbr-normal-strength"
+  ],
+  "pbr_normal_strength",
+  "_StoreAction",
+  "2.0",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
+   "--pbr-roughness-base"
+  ],
+  "pbr_roughness_base",
+  "_StoreAction",
+  "0.5",
+  null,
+  null,
+  "float"
+ ],
+ [
+  [
+   "--pbr-roughness-contrast"
+  ],
+  "pbr_roughness_contrast",
+  "_StoreAction",
+  "1.2",
+  null,
+  null,
+  "float"
  ],
  [
   [

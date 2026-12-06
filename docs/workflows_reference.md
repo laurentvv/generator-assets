@@ -233,6 +233,24 @@ Pulls **CC0 assets from [blendkit.com](https://www.blenderkit.com)** (the librar
 
 ### 👤 2. Humanoid 3D Characters & Wardrobe (MakeHuman / MPFB2)
 
+#### 1.9. `image_vers_pbr` — Six-Map PBR Sets from Existing Images (ComfyUI Headless)
+* **Process**:
+  1. Accepts one image or a whole directory (stem-collision guard, same contract as `image_vers_svg`).
+  2. Starts ONE headless ComfyUI session per batch (`.venv` python, `--cpu`: the node is pure tensor math, no model, no GPU — zero VRAM contention; ~20 s startup + ≈0.5–2 s/image), driven through the real HTTP API: `/upload/image` → API graph `LoadImage → FullPBRThreeJSPreview → 6× SaveImage` → `/view` downloads.
+  3. The node (aimpowerment/ComfyUI-PBR-Material-Generator, Apache-2.0, AI-free, USER VALIDATED 2026-12-06 MEMORY_BANK §1.74) computes all maps from the single input: albedo de-lighting (optional), depth (contrast/smooth/invert), normal (macro/micro Sobel mix), roughness, metalness (luminance-threshold heuristic), multi-scale AO.
+  4. All 15 node knobs are pinned explicitly in every graph (upstream default drift cannot silently change outputs).
+* **When to use which PBR path**: **`material3d` (§1.1) = the PROD Godot path** — DeepBump ONNX neural maps, Godot-standard ORM pack, native `.tres` material, deep/sobel engines. **`image_vers_pbr` = the batch conversion path** for textures produced elsewhere (ComfyUI workflows, keyframes, photo refs) when you want the ComfyUI node's exact heuristic knobs, no Flux dependency and 0 VRAM — hero materials still deserve hand-authored maps, and metalness is the weak map (default strength 0.0 = black; luminance threshold heuristic).
+* **Inputs**: `-i, --input` (image or directory), `-o, --output`, `-d, --output-dir`, `--pbr-delight-strength` (0.0), `--pbr-depth-contrast` (1.0), `--pbr-depth-smoothness` (1), `--pbr-invert-depth`, `--pbr-normal-strength` (2.0), `--pbr-normal-blur` (0), `--pbr-detail-mix` (0.35), `--pbr-invert-normal-y`, `--pbr-roughness-base` (0.5), `--pbr-roughness-contrast` (1.2), `--pbr-invert-roughness`, `--pbr-metalness-threshold` (0.65), `--pbr-metalness-strength` (0.0), `--pbr-ao-strength` (1.2), `--pbr-ao-radius` (8), `--comfy-gpu` (debug only).
+* **Engines**: ComfyUI headless HTTP API (env `COMFYUI_DIR` / `COMFYUI_PYTHON`, default `C:\ComfyUI` + `.venv`), aimpowerment/ComfyUI-PBR-Material-Generator custom node, pure torch tensor math.
+* **Outputs**: `{stem}_pbr_{base_color,depth_map,normal_map,roughness_map,metalness_map,ao_map}.png`.
+* **Example**:
+  ```bash
+  # Six PBR maps from a generated texture (headless CPU, no VRAM):
+  uv run python main.py -w image_vers_pbr -i keyframe.png -d output/pbr_pack
+  # Batch a directory with de-lighting and stronger relief:
+  uv run python main.py -w image_vers_pbr -i output/textures/ --pbr-delight-strength 0.6 --pbr-normal-strength 3.0
+  ```
+
 #### 2.1. `character3d` / `character_makeup` — 100% Automatic Pipeline: AI Portrait → Blender 3D Body (.blend, .glb, MakeUp, Shaders, Cycles Renders)
 
 This workflow turns a 2D portrait into a complete 3D character for Godot 4 and Blender **automatically, with zero manual retouching**. It enforces the project's fundamental rule: **never paste the 2D portrait onto the mesh** — instead, AI vision extracts the anatomical features and signature of the avatar, paints them onto a layered vector ink layer, then assembles a native MPFB2 body, dressed, rigged and rendered.
