@@ -13,6 +13,11 @@ from core.config import DEFAULT_OUTPUT_DIR, slugifier_texte
 from core.diffusion import generer_image_vulkan
 from core.image_ops import assembler_spritesheet, post_process_asset
 from core.llm import construire_prompt_coherant
+from core.sprite_postprocess import (
+    clean_rgba_halo,
+    compute_spritesheet_qa,
+    register_frames_constant_scale,
+)
 from workflows.base import BaseWorkflow, WorkflowRegistry
 
 ANGLES_4 = [
@@ -84,9 +89,26 @@ class SpriteSheetWorkflow(BaseWorkflow):
             images_angles.append(img_traitee)
             noms_angles.append(f"{nom_base}_{nom_angle}")
 
+        # Constant-scale bounding-box registration (Godot 4 ground alignment)
+        if params.get("register_scale", True):
+            images_angles = register_frames_constant_scale(
+                images_angles, cell_size=cell_size, anchor="bottom"
+            )
+
+        # Non-destructive RGBA halo cleanup (saves *_uncleaned.png backup)
+        uncleaned_path = None
+        if params.get("clean_halo", True):
+            raw_sheet, _ = assembler_spritesheet(images_angles, noms_angles, colonnes=colonnes)
+            uncleaned_path = os.path.join(output_dir, f"{nom_base}_spritesheet_uncleaned.png")
+            raw_sheet.save(uncleaned_path, "PNG")
+            images_angles = [clean_rgba_halo(img) for img in images_angles]
+
+        qa_report = compute_spritesheet_qa(images_angles)
+
         # Grid assembly
         self.log("Assembling the sprite sheet and generating the Godot JSON...")
         sheet_img, metadata = assembler_spritesheet(images_angles, noms_angles, colonnes=colonnes)
+        metadata["qa"] = qa_report
 
         chemin_sheet = os.path.join(output_dir, f"{nom_base}_spritesheet.png")
         chemin_json = os.path.join(output_dir, f"{nom_base}_spritesheet.json")
@@ -97,10 +119,14 @@ class SpriteSheetWorkflow(BaseWorkflow):
 
         self.log(f"Sprite sheet saved: {chemin_sheet}", emoji="✅")
         self.log(f"Godot metadata saved: {chemin_json}", emoji="📄")
+        if qa_report["warnings"]:
+            self.log(f"Sprite QA warnings: {qa_report['warnings']}", emoji="⚠️")
 
         return {
             "spritesheet_path": chemin_sheet,
+            "uncleaned_path": uncleaned_path,
             "json_path": chemin_json,
             "metadata": metadata,
-            "sheet_size": sheet_img.size
+            "qa": qa_report,
+            "sheet_size": sheet_img.size,
         }
