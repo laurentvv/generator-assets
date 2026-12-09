@@ -31,7 +31,7 @@ Commands:
     contract add "<criterion>"          append a validation criterion
     contract pass <id>                  mark a criterion passed
     contract cmd "<command>"            record the test command
-    search-log "<query>" [--limit N]    case-insensitive search through the log
+    search-log "<query>" [--limit N]    literal case-insensitive search through the log
     export-md                           regenerate .agent/DASHBOARD.md (read-only summary)
 """
 
@@ -167,6 +167,9 @@ def init_schema(con: duckdb.DuckDBPyConnection) -> None:
 
 def open_db(repo: Path) -> duckdb.DuckDBPyConnection:
     """Ephemeral connection: caller keeps it inside a with-block only."""
+    if not repo.is_dir():
+        # never create a ledger (and its folder tree) in a mistyped path
+        raise InputError(f"FOLDER NOT FOUND: {repo}")
     db = db_path(repo)
     db.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(db))
@@ -448,16 +451,13 @@ def cmd_migrate(repo: Path, backup: bool) -> int:
     if not backup:
         print("Sources kept in place (re-run without --backup duplicates log entries).")
         return 0
-    return backup_legacy(repo, ledger_files)
+    return backup_legacy(repo, ledger_files, logs_files)
 
 
-def backup_legacy(repo: Path, ledger_files: list[Path]) -> int:
+def backup_legacy(repo: Path, ledger_files: list[Path], journal_logs: list[Path]) -> int:
     moved: list[str] = []
     failures: list[str] = []
-    targets: list[Path] = list(dict.fromkeys(ledger_files))
-    journal = repo / JOURNAL_DIR
-    if journal.is_dir():
-        targets.append(journal)
+    targets: list[Path] = list(dict.fromkeys(ledger_files + journal_logs))
     for src in targets:
         dest = repo / BACKUP_REL / src.relative_to(repo)
         try:
@@ -469,6 +469,14 @@ def backup_legacy(repo: Path, ledger_files: list[Path]) -> int:
             moved.append(src.relative_to(repo).as_posix())
         except OSError as e:
             failures.append(f"{src.relative_to(repo)}: {e}")
+    # Only the migrated log archives leave docs/journal: the folder itself goes when
+    # the migration emptied it, never with notes that are not ledger state.
+    journal = repo / JOURNAL_DIR
+    if journal_logs and journal.is_dir() and not any(journal.iterdir()):
+        try:
+            journal.rmdir()
+        except OSError as e:
+            print(f"WARNING: {journal.relative_to(repo).as_posix()} not removed: {e}")
     for rel in moved:
         print(f"BACKED UP: {rel} -> {BACKUP_REL.as_posix()}/")
     rc = add_wal_ignore_line(repo)
@@ -598,12 +606,14 @@ def cmd_contract_cmd(repo: Path, command: str) -> int:
 
 
 def cmd_search_log(repo: Path, query: str, limit: int) -> int:
+    # A literal, case-insensitive search: no LIKE pattern, so %, _ and \ are plain
+    # text (DuckDB applies a default backslash escape that is hard to reason about).
+    where = " WHERE contains(lower(message), lower(?))"
     with open_db(repo) as con:
         rows = con.execute(
             "SELECT id, log_date, action, message FROM execution_log"
-            " WHERE message ILIKE ? ORDER BY id DESC LIMIT ?", [f"%{query}%", limit]).fetchall()
-        total = con.execute("SELECT count(*) FROM execution_log WHERE message ILIKE ?",
-                            [f"%{query}%"]).fetchone()[0]
+            f"{where} ORDER BY id DESC LIMIT ?", [query, limit]).fetchall()
+        total = con.execute("SELECT count(*) FROM execution_log" + where, [query]).fetchone()[0]
     for cid, log_date, action, message in reversed(rows):
         print(f" {cid} {log_date} {action} | {message}")
     print(f"MATCHES {len(rows)} shown of {total}")
@@ -715,6 +725,10 @@ def main(argv: list[str] | None = None) -> int:
     except InputError as e:
         print(e)
         return 2
+    except duckdb.Error as e:
+        # locked or damaged database: a message, not a traceback
+        print(f"DATABASE ERROR: {e}")
+        return 1
 
 
 if __name__ == "__main__":
