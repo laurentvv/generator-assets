@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- TEMPLATE page VALIDATION (pattern validé 12-09 Cohere + 12-11 musique, MEMORY_BANK §1.77).
+     Adapter : TITLE, la bande note-band (bilan machine + attendu), les cartes (1 par verdict attendu,
+     audio/files en chemins relatifs), KEY (unique au test), IDS + LABELS (JS), data-v des boutons
+     (VALIDÉ / NON VALIDÉ / À REVOIR, ou valeurs métier type GO / PAS BESOIN — ajouter un bloc .vbtn.on[data-v="..."] au CSS).
+     ⚠️ NE PAS retirer : boutons data-id/data-v, note_ inputs, #recap, #copybtn + copyRecap() avec le DOUBLE fallback
+     clipboard (execCommand + navigator.clipboard) — c'est le fix du bug 12-09.
+     Vérifier TOUJOURS par clics réels dans le navigateur avant de conclure (leçon 12-09). -->
+<title>VALIDATION — [OBJET TEST] — [DATE]</title>
+<style>
+  body { font-family: Segoe UI, sans-serif; background: #12141a; color: #dfe3ee; max-width: 900px; margin: 2em auto; padding: 0 1em; }
+  h1 { font-size: 1.3em; } h2 { font-size: 1.1em; border-bottom: 1px solid #3a4050; padding-bottom: .3em; }
+  .card { background: #1b1f2a; border: 1px solid #3a4050; border-radius: 8px; padding: 1em 1.2em; margin: 1em 0; }
+  .tag { display: inline-block; padding: .1em .6em; border-radius: 4px; font-size: .85em; font-weight: 600; }
+  .ok { background: #1d3b25; color: #7fd989; }
+  .ko { background: #3b1d1d; color: #e08a8a; }
+  .wait { background: #3b341d; color: #e0c98a; }
+  audio, img { width: 100%; margin-top: .6em; }
+  code, .mono { font-family: Consolas, monospace; font-size: .9em; color: #9fb4d8; }
+  .small { color: #8b93a6; font-size: .88em; }
+  .vbtn { background:#1a1f29; color:#c9d4e4; border:1px solid #2a2f3a; border-radius:5px; padding:4px 12px; font-size:13px; margin:2px 6px 2px 0; cursor:pointer; }
+  .vbtn.on[data-v="VALIDÉ"] { background:#12351f; color:#7ddf9a; border-color:#1e5a35; }
+  .vbtn.on[data-v="NON VALIDÉ"] { background:#4a1d24; color:#ff9aa5; border-color:#7a3040; }
+  .vbtn.on[data-v="À REVOIR"] { background:#463a12; color:#ffd479; border-color:#6b5a1e; }
+  input { background:#1a1f29; color:#d8dce3; border:1px solid #2a2f3a; border-radius:4px; padding:4px 8px; font-size:12.5px; width:min(420px,90%); }
+  .note-band { background:#463a12; border:1px solid #6b5a1e; border-radius:10px; padding:12px 16px; margin:16px 0; font-size:13.5px; color:#ffd479; }
+  .recap { background:#12351f; border:1px solid #1e5a35; border-radius:10px; padding:12px 16px; font-size:13.5px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<h1>VALIDATION — [OBJET TEST]</h1>
+<div class="note-band">ℹ️ <b>Bilan machine</b> : [mesures clés]. <b>Attendu de toi : [verdicts attendus] → [où le verdict est reporté].</b></div>
+
+<h2>1. [Carte A — objet du verdict] <span class="tag ok">[état machine]</span></h2>
+<div class="card">
+  <p>[Contexte + preuves (audio/img/code) en chemins relatifs au fichier HTML.]</p>
+  <p><b>Ton verdict :</b><br>
+    <button class="vbtn" data-id="ID_A" data-v="VALIDÉ">✅ Validé</button>
+    <button class="vbtn" data-id="ID_A" data-v="NON VALIDÉ">❌ Non validé</button>
+    <button class="vbtn" data-id="ID_A" data-v="À REVOIR">⚠️ À revoir</button>
+  </p>
+  <p><label class="small">Note (optionnel) :</label> <input id="note_ID_A" placeholder="[exemple de note utile]"></p>
+</div>
+
+<h2>2. [Carte B — décision GO éventuelle]</h2>
+<div class="card">
+  <p>[Ce que le GO débloque + ce qu'il coûte.]</p>
+  <p><b>Ta décision :</b><br>
+    <button class="vbtn" data-id="ID_B" data-v="GO">✅ GO</button>
+    <button class="vbtn" data-id="ID_B" data-v="PAS BESOIN">❌ Pas besoin</button>
+  </p>
+</div>
+
+<h2>Récapitulatif (copier-coller vers le chat)</h2>
+<div class="recap" id="recap">Aucun verdict pour l'instant.</div>
+<button class="vbtn" id="copybtn" style="margin-top:8px">📋 Copier le récapitulatif</button><span id="copydone" style="color:#7ddf9a;font-size:12px;margin-left:6px"></span>
+<textarea id="recapta" style="display:none"></textarea>
+
+<p class="small">Preuves : [chemins] · docs : [référence MEMORY_BANK].</p>
+
+<script>
+const KEY = "validation_[slug]_[date_underscores]";
+const IDS = ["ID_A", "ID_B"];
+const LABELS = {
+  ID_A: "[Carte A — libellé recap une ligne]",
+  ID_B: "[Carte B — libellé recap une ligne]"
+};
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
+function setV(id, v) { const s = load(); s[id] = s[id] || {}; s[id].v = v; localStorage.setItem(KEY, JSON.stringify(s)); render(); }
+function saveNote(id) { const s = load(); s[id] = s[id] || {}; s[id].note = document.getElementById("note_" + id).value; localStorage.setItem(KEY, JSON.stringify(s)); }
+document.querySelectorAll("input[id^=note_]").forEach(inp => {
+  inp.addEventListener("change", () => saveNote(inp.id.replace("note_", "")));
+});
+function recapLines(s) {
+  return IDS.filter(id => s[id] && s[id].v).map(id => "- " + LABELS[id] + " : " + s[id].v + (s[id].note ? " — note : " + s[id].note : ""));
+}
+function render() {
+  const s = load();
+  document.querySelectorAll("button.vbtn[data-id]").forEach(b => {
+    b.classList.toggle("on", (s[b.dataset.id] || {}).v === b.dataset.v);
+  });
+  IDS.forEach(id => {
+    const st = s[id] || {};
+    const inp = document.getElementById("note_" + id);
+    if (inp && st.note && inp.value !== st.note) inp.value = st.note;
+  });
+  const lines = recapLines(s);
+  document.getElementById("recap").textContent = lines.length ? lines.join("\n") : "Aucun verdict pour l'instant.";
+}
+function copyRecap() {
+  const txt = "Verdicts [OBJET COURT] [DATE]\n" + (recapLines(load()).join("\n") || "(vide)");
+  const ta = document.getElementById("recapta");
+  ta.style.display = "block"; ta.value = txt; ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  ta.style.display = "none";
+  document.getElementById("copydone").textContent = "copié ✓ — colle-le dans le chat";
+}
+document.querySelectorAll("button.vbtn[data-id]").forEach(b => {
+  b.addEventListener("click", () => setV(b.dataset.id, b.dataset.v));
+});
+document.getElementById("copybtn").addEventListener("click", copyRecap);
+render();
+</script>
+</body>
+</html>
