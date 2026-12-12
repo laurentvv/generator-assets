@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,18 +22,31 @@ if str(REPO_ROOT) not in sys.path:
 
 
 # ---------------------------------------------------------------------------
-# 1. sd-cli master-1222-91b4977 pin
+# 1. sd-cli master-1233-571e42f pin
 # ---------------------------------------------------------------------------
 
 
-def test_manifest_pins_sdcli_master_1222():
+def test_manifest_pins_sdcli_master_1233():
     manifest = json.loads((REPO_ROOT / "scripts" / "engines_manifest.json").read_text(encoding="utf-8"))
     sd_cli = manifest["moteurs"]["sd-cli"]
-    assert "master-1222-91b4977" in sd_cli["raison_epinglage"]
+    assert "master-1233-571e42f" in sd_cli["raison_epinglage"]
     for os_key in ("windows", "linux", "macos-arm64"):
         card = sd_cli["plateformes"][os_key]
-        assert card["epingle"] == "master-1222-91b4977"
+        assert card["epingle"] == "master-1233-571e42f"
         assert len(card["sha256"]) == 64
+
+
+def test_manifest_pin_test_name_tracks_current_pin():
+    """Guard against the stale-pin-test class (11-16, PR #83, codified per the
+    12-12 3rd-occurrence rule): the sd-cli pin test name must match the manifest's
+    windows epingle, so bumping the pin without renaming the test fails here."""
+    manifest = json.loads((REPO_ROOT / "scripts" / "engines_manifest.json").read_text(encoding="utf-8"))
+    pinned = manifest["moteurs"]["sd-cli"]["plateformes"]["windows"]["epingle"]
+    source = Path(__file__).read_text(encoding="utf-8")
+    found = re.findall(r"def (test_manifest_pins_sdcli_master_\w+)\(", source)
+    assert found, "sd-cli pin test went missing"
+    expected = "test_manifest_pins_sdcli_" + "_".join(pinned.split("-")[:2])
+    assert expected in found, f"stale pin test name: manifest pins {pinned}, pin tests found: {found}"
 
 
 # ---------------------------------------------------------------------------
