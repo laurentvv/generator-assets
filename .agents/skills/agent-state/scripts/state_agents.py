@@ -198,9 +198,17 @@ def journal_log_files(repo: Path) -> list[Path]:
 
 # ------------------------------------------------------- legacy parsers
 
+def read_legacy(p: Path) -> str:
+    """Legacy ledger text: a file saved in another code page gets a named error."""
+    try:
+        return read_text(p)
+    except UnicodeDecodeError:
+        raise InputError(f"{p} is not UTF-8 - convert it to UTF-8") from None
+
+
 def parse_features(path: Path) -> list[dict]:
     """Feature dicts from {"features": [...]} or a bare list (archive tolerance)."""
-    data = json.loads(read_text(path))
+    data = json.loads(read_legacy(path))
     if isinstance(data, dict):
         data = data.get("features", [])
     if not isinstance(data, list):
@@ -212,7 +220,7 @@ def parse_contract(path: Path) -> tuple[list[tuple[bool, str]], str | None]:
     """(criteria as (passed, text), test command or None) from a contract.md."""
     criteria: list[tuple[bool, str]] = []
     command = None
-    for line in read_text(path).split("\n"):
+    for line in read_legacy(path).split("\n"):
         m = CHECKBOX_RE.match(line)
         if m:
             criteria.append((m.group(1) in "xX", m.group(2).strip()))
@@ -232,7 +240,7 @@ def parse_progress(path: Path) -> list[tuple[str, bool, str]]:
     """Sprint rows as (category, done, description) from a progress.md."""
     rows: list[tuple[str, bool, str]] = []
     category: str | None = None
-    for line in read_text(path).split("\n"):
+    for line in read_legacy(path).split("\n"):
         if line.startswith("#"):
             title = normalize_title(line)
             if any(title == alias.casefold() for alias in GOAL_ALIASES):
@@ -254,7 +262,7 @@ def parse_log_file(path: Path) -> tuple[list[tuple[str, str, str]], int]:
     """((date, type, message) rows, count of skipped '## ' heading lines)."""
     rows: list[tuple[str, str, str]] = []
     skipped = 0
-    for line in read_text(path).split("\n"):
+    for line in read_legacy(path).split("\n"):
         if not line.startswith("## "):
             continue
         m = LOG_ENTRY_RE.match(line)
@@ -432,13 +440,16 @@ def cmd_migrate(repo: Path, backup: bool) -> int:
             except Exception:
                 con.execute("ROLLBACK")
                 raise
-    except (InputError, json.JSONDecodeError, OSError, duckdb.Error) as e:
+    except (InputError, ValueError, OSError, duckdb.Error) as e:  # ValueError: bad JSON, wrong encoding
         # A failed migration leaves no half-state: data rolled back; a database we
-        # just created is removed so the repository sits exactly where it started.
+        # just created is removed (and its folder when we created it empty) so the
+        # repository sits exactly where it started.
         for suffix in ("", ".wal"):
             wal = Path(str(db) + suffix)
             if not db_existed and wal.exists():
                 wal.unlink()
+        if not db_existed and db.parent.is_dir() and not any(db.parent.iterdir()):
+            db.parent.rmdir()
         print(f"MIGRATION FAILED (rolled back, sources untouched): {e}")
         return 1
 
@@ -725,6 +736,11 @@ def main(argv: list[str] | None = None) -> int:
     except InputError as e:
         print(e)
         return 2
+    except OSError as e:
+        # a file where .agent/ should be, a folder without write access, a full disk:
+        # the error class, number and path stay ASCII whatever the console language
+        print(f"IO ERROR: {e.__class__.__name__} (errno {e.errno}) on {e.filename or repo}")
+        return 1
     except duckdb.Error as e:
         # locked or damaged database: a message, not a traceback
         print(f"DATABASE ERROR: {e}")
