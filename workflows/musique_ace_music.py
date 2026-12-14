@@ -17,6 +17,7 @@ Output: WAV (48 kHz stereo PCM16, de-clicked) + MP3 preview, LUFS measured.
 """
 
 import os
+import re
 from typing import Any, Dict, List
 
 from core.config import DEFAULT_OUTPUT_DIR, slugifier_texte
@@ -63,19 +64,23 @@ class MusiqueAceMusicWorkflow(BaseWorkflow):
         lyrics = None if brut_lyrics in ("", "[Instrumental]") else brut_lyrics
         langue = params.get("langue") or "en"
 
+        # Slug from the user-facing prompt BEFORE the singing-instruction
+        # mutation below — the recipe sentence must not leak into folder names.
+        nom = slugifier_texte(params.get("output") or prompt)[:60]
+
         if lyrics:
             # Validated songs recipe (2026-12-14 night sweep, user "musique et
             # voix ok"): supplying lyrics alone stays instrumental — the
             # caption must instruct the singing, and the lyrics carry
             # [Verse]/[Chorus] section tags (same convention as the ACE-Step
-            # chanson route).
-            if "sing" not in prompt.lower():
+            # chanson route). Word-boundary check: a bare "sing" substring
+            # would false-positive on words like "using".
+            if not re.search(r"\bsing\w*\b", prompt.lower()):
                 prompt = prompt.rstrip(" .") + (
                     ". Sing the supplied lyrics in order with verse and chorus sections."
                 )
             self.log(f"Song mode: lyrics supplied ({langue}) — singing instruction appended", "🎤")
 
-        nom = slugifier_texte(params.get("output") or prompt)[:60]
         dossier = params.get("output_dir") or ""
         if not dossier or dossier == DEFAULT_OUTPUT_DIR:
             # Suffix song/seed/duration in the folder name: a same-prompt

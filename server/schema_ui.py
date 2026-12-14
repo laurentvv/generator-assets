@@ -244,7 +244,7 @@ WORKFLOW_META = {
     "chanson": {"primary": ["style_musique", "langue", "lyrics"], "estimate": "≈15 min / 4-min song"},
     "musique_adn": {"primary": ["langue", "negatif"], "estimate": "≈5–15 min"},
     "musique_essence": {"primary": ["scale", "keep_vocals"], "estimate": "≈10 min", "warnings": ["scale plateau 0.40–0.45 (validated)."]},
-    "musique_ace_music": {"primary": ["duration", "seed"], "estimate": "≈1 min", "warnings": ["genre control imprecise on dark subgenres (gothic drifts to metal)."]},
+    "musique_ace_music": {"primary": ["duration", "seed", "lyrics", "langue"], "estimate": "≈1 min", "warnings": ["genre control imprecise on dark subgenres (gothic drifts to metal).", "songs: lyrics carry [Verse]/[Chorus] tags — the caption auto-instructs singing."]},
     "acestep_cover": {"primary": ["audio", "cover_threads"], "estimate": "CPU RTF ~2.6"},
     "audio_repaint": {
         "primary": ["audio", "repaint_engine", "repaint_start", "repaint_end", "repaint_mode", "repaint_strength"],
