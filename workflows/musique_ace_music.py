@@ -59,7 +59,11 @@ class MusiqueAceMusicWorkflow(BaseWorkflow):
         nom = slugifier_texte(params.get("output") or prompt)[:60]
         dossier = params.get("output_dir") or ""
         if not dossier or dossier == DEFAULT_OUTPUT_DIR:
-            dossier = os.path.join("output", "musique_ace_music", nom)
+            # Suffix seed + duration in the folder name: a same-prompt rerun
+            # with another seed/duration must not overwrite the previous piece
+            # (caught live 2026-12-14: a seed sweep overwrote two validated
+            # pieces sharing the prompt slug).
+            dossier = os.path.join("output", "musique_ace_music", f"{nom}_s{seed}_d{int(duree)}")
         os.makedirs(dossier, exist_ok=True)
 
         self.log(f"ACE-Music V1 Flash generation (seed {seed}, {duree:.0f} s) — backend {backend}", "🎸")
