@@ -100,6 +100,7 @@ WORKFLOW_MODEL_MAP = {
     "chanson": ["DEFAULT_ACESTEP15_DIR"],
     "musique_adn": ["DEFAULT_ACESTEP15_DIR"],
     "musique_essence": ["DEFAULT_MUSIC3_DIR"],
+    "musique_ace_music": ["DEFAULT_ACE_MUSIC_GGUF"],
     "audio_repaint": ["DEFAULT_ACESTEP15_DIR", "DEFAULT_SA3_MEDIUM_MODEL"],
     "retrait_voix": ["DEFAULT_MEL_ROFORMER_MODEL", "DEFAULT_BS_ROFORMER_MODEL", "DEFAULT_APOLLO_MODEL"],
     "audio_restaure": ["DEFAULT_APOLLO_MODEL"],

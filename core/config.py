@@ -330,6 +330,14 @@ DEFAULT_MUSIC3_LM = os.getenv("MUSIC3_LM_PATH", os.path.join(DEFAULT_MUSIC3_DIR,
 # ACE-Step 1.5 Turbo GGUF (bf16) via audio.cpp — monolithic package, MIT licence.
 # ⚠️ q8_0 unsupported for this family (planner sampling failure).
 DEFAULT_ACESTEP15_DIR = os.getenv("ACESTEP15_MODEL_DIR", os.path.join(DEFAULT_MODEL_DIR, "ACE-Step1.5-GGUF"))
+# ACE-Music V1 Flash GGUF via audio.cpp (songs + text2music, ab3 sampler default).
+# HF only ships f16 (~9.8 GB) and q4_0 (~4.7 GB) since the 12-12 reorg (#1650);
+# q4_0 is the validated local recipe (2026-12-14, user-validated quality).
+DEFAULT_ACE_MUSIC_DIR = os.getenv("ACE_MUSIC_MODEL_DIR", os.path.join(DEFAULT_MODEL_DIR, "ACE-Music-V1-Flash-GGUF"))
+DEFAULT_ACE_MUSIC_GGUF = os.getenv(
+    "ACE_MUSIC_MODEL_PATH",
+    os.path.join(DEFAULT_ACE_MUSIC_DIR, "ace-music-v1-flash-q4_0.gguf"),
+)
 DEFAULT_SA3_MEDIUM_MODEL = os.getenv(
     "SA3_MEDIUM_MODEL_PATH",
     chercher_fichier_modele(os.path.join("Stable-Audio-3-Medium-GGUF", "stable-audio-3-medium-f16.gguf")),
@@ -1196,6 +1204,14 @@ def classifier_licence_workflow(
         return {
             "tier": LICENCE_COMMERCIAL,
             "licence": "MIT (ACE-Step 1.5)",
+            "commercial_ok": True,
+            "alternative_commerciale": None,
+        }
+
+    if wf == "musique_ace_music":
+        return {
+            "tier": LICENCE_CONDITIONNELLE,
+            "licence": "ACE Music v1 Flash Community License (commercial use allowed under USD 500k annual revenue, TimeDomain)",
             "commercial_ok": True,
             "alternative_commerciale": None,
         }

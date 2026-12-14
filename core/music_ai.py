@@ -28,6 +28,7 @@ import soundfile
 
 from core.config import (
     ACESTEP15_VARIANTES,
+    DEFAULT_ACE_MUSIC_GGUF,
     DEFAULT_AUDIOCPP_CLI,
     DEFAULT_FFMPEG,
     DEFAULT_LLAMA_CLI,
@@ -294,6 +295,97 @@ def generer_musique_acestep(
         derniere_erreur = f"code {resultat.returncode} :: {extrait}"
 
     raise RuntimeError(f"ACE-Step 1.5 generation failed. Last error: {derniere_erreur}")
+
+
+def generer_musique_ace_music(
+    description: str,
+    chemin_sortie: str,
+    duree: float = 30.0,
+    graine: int = 42,
+    backend: str = "vulkan",
+    log: Callable[[str], None] = print,
+    timeout_s: int = 2400,
+) -> Tuple[str, str]:
+    """
+    Generates a music piece via audiocpp_cli (ace_music family, ACE-Music
+    V1 Flash q4_0). Returns (wav_path, backend_used). Falls back to CPU if
+    Vulkan fails.
+
+    Validated recipe (2026-12-14, first local ace_music generation, user
+    verdict "très bien [for] metal etc" — quality validated, genre control
+    imprecise: the gothic prompt drifted to metal):
+    - direct text2music: NO --task-route (the ace_music spec rejects it),
+      empty lyrics = instrumental by default
+    - sampler/step defaults (ab3, 15 intervals) kept as-is
+    - ~RTF 1.6 on Vulkan RDNA2 (48 s wall for 30 s audio)
+    """
+    exe = resoudre_audiocpp()
+    if not os.path.exists(exe):
+        raise FileNotFoundError(
+            f"audiocpp_cli.exe not found: {exe}\n"
+            "→ Run: uv run python scripts/download_music3_gguf.py"
+        )
+    gguf = DEFAULT_ACE_MUSIC_GGUF
+    if not os.path.exists(gguf):
+        raise FileNotFoundError(
+            f"ACE-Music V1 Flash GGUF not found: {gguf}\n"
+            "→ Download: https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF "
+            "(q4_0, via scripts/telecharger_gros_fichier_parallele.py)"
+        )
+    os.makedirs(os.path.dirname(os.path.abspath(chemin_sortie)), exist_ok=True)
+
+    def _construire(backend_cible: str) -> List[str]:
+        cmd = [
+            exe, "--task", "gen", "--family", "ace_music",
+            "--model", gguf, "--backend", backend_cible,
+            "--threads", "16", "--metrics",
+            "--text", description,
+            "--duration-seconds", f"{int(round(duree))}",
+            "--out", chemin_sortie,
+        ]
+        if graine >= 0:
+            cmd += ["--seed", str(int(graine))]
+        return cmd
+
+    backends = ["vulkan", "cpu"] if backend in ("vulkan", "auto") else ["cpu"]
+    essais = []
+    for b in backends:
+        # Vulkan: 2 attempts (an AMD GPU driver reset is recoverable)
+        essais += [b] * (2 if b == "vulkan" else 1)
+
+    derniere_erreur: Optional[str] = None
+    for i, backend_cible in enumerate(essais):
+        if i > 0:
+            log(f"🔄 New attempt: backend={backend_cible}...")
+            time.sleep(5.0)
+        cmd = _construire(backend_cible)
+        try:
+            resultat = run_engine(
+                cmd, check=False, capture=True, timeout=timeout_s,
+                etiquette="audio.cpp ace_music",
+            )
+        except EngineError:
+            # timeout: next attempt (CPU backend)
+            derniere_erreur = f"timeout after {timeout_s}s"
+            continue
+
+        erreurs = (resultat.stderr or "") + (resultat.stdout or "")
+        if resultat.returncode == 0 and os.path.exists(chemin_sortie) and os.path.getsize(chemin_sortie) > 4096:
+            # Anti-silence guard (same collapse risk as the other music engines)
+            audio, _sr = soundfile.read(chemin_sortie, always_2d=True)
+            if float(np.sqrt((audio ** 2).mean())) < SEUIL_SILENCE_RMS:
+                derniere_erreur = "near-silent output (model collapse)"
+                os.remove(chemin_sortie)
+                continue
+            for ligne in (resultat.stdout or "").splitlines():
+                if "RTF" in ligne or "wall" in ligne.lower():
+                    log(f"⏱️  {ligne.strip()}")
+            return chemin_sortie, backend_cible
+
+        extrait = erreurs.strip()[-600:]
+        derniere_erreur = f"code {resultat.returncode} :: {extrait}"
+
+    raise RuntimeError(f"ACE-Music generation failed. Last error: {derniere_erreur}")
 
 
 def _preparer_wav_temp(

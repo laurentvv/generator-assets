@@ -161,6 +161,7 @@ work.
 | Complete song WITH lyrics (FR/EN via ACE-Step `xl-turbo`; VocalRender-Pro is `zh`-only) | `chanson` | `-w chanson --paroles "..." --style "synthpop"` |
 | New music with the DNA of a reference (imposed BPM/key; `-i` or `--ref-lib`) | `musique_adn` | `-w musique_adn -i track.wav` |
 | Music with the essence of a reference (SA3 init_audio) | `musique_essence` | `-w musique_essence -i track.wav` |
+| Direct text2music piece/song (ACE-Music V1 Flash, Vulkan; validated on metal — write dark subgenres explicitly) | `musique_ace_music` | `-w musique_ace_music "melodic death metal..." --duration 30` |
 | Re-style an existing track (ACE-Step cover, duration locked, CPU) | `acestep_cover` | `-w acestep_cover --audio track.wav -p "<style>" --seed 42` |
 | Surgical time-span repainting (`ACE-Step 1.5` bit-exact MIT or `SA3 Medium` fast Vulkan) | `audio_repaint` | `-w audio_repaint --audio track.wav -p "cello break" --repaint-start 4 --repaint-end 9` |
 | Beat/tempo analysis of a music file + beat-aligned cut plan (numpy rms engine, no PyTorch — review beats.json: half/double-tempo risk) | `beat_sync` | `-w beat_sync -i music.mp3 --bpm 120 --beats-per-cycle 2` |
