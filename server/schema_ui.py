@@ -46,7 +46,7 @@ WORKFLOW_FAMILY = {
     "audio_restaure": "voice",
     "lfm3_tts": "voice", "indextts25_tts": "voice", "sous_titres": "voice",
     "music_bg": "music", "chanson": "music", "musique_adn": "music",
-    "musique_essence": "music", "acestep_cover": "music", "audio_repaint": "music",
+    "musique_essence": "music", "musique_ace_music": "music", "acestep_cover": "music", "audio_repaint": "music",
     "retrait_voix": "music", "sfx": "music", "audio_ambience": "music", "beat_sync": "music",
     "alpha_qa": "images", "icon_lottie": "images",
     "upscale": "utils", "batch": "utils",
@@ -244,6 +244,7 @@ WORKFLOW_META = {
     "chanson": {"primary": ["style_musique", "langue", "lyrics"], "estimate": "≈15 min / 4-min song"},
     "musique_adn": {"primary": ["langue", "negatif"], "estimate": "≈5–15 min"},
     "musique_essence": {"primary": ["scale", "keep_vocals"], "estimate": "≈10 min", "warnings": ["scale plateau 0.40–0.45 (validated)."]},
+    "musique_ace_music": {"primary": ["duration", "seed"], "estimate": "≈1 min", "warnings": ["genre control imprecise on dark subgenres (gothic drifts to metal)."]},
     "acestep_cover": {"primary": ["audio", "cover_threads"], "estimate": "CPU RTF ~2.6"},
     "audio_repaint": {
         "primary": ["audio", "repaint_engine", "repaint_start", "repaint_end", "repaint_mode", "repaint_strength"],

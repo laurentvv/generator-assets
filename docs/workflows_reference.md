@@ -11,7 +11,7 @@
   • Game-Ready Animals (Godot)     : animal_godot
   • Humanoid 3D Characters & Outfits: character3d, character_makeup, makehuman_clothes, outfit, pose_control, rpg_portrait
   • 2D Sprites, Tiles & UI         : generate, qwen_image, moss_image, spritesheet, autotile_pack, tileable, pixelart, variations, ui_9slice, rembg
-  • Audio, Voice, VFX & Video      : sfx, audio_ambience, music_bg, voix_off, voix_perso, lfm3_tts, voix_conversion, chanson, musique_adn, musique_essence, acestep_cover, audio_repaint, retrait_voix, audio_upscale, audio_restaure, tts_dialogue, vfx_flipbook, anim_loop, rife_interp, video, video_vace, video_multishot, video_s2v, h3_ref2va, monoplan_ia, open_water
+  • Audio, Voice, VFX & Video      : sfx, audio_ambience, music_bg, voix_off, voix_perso, lfm3_tts, voix_conversion, chanson, musique_adn, musique_essence, musique_ace_music, acestep_cover, audio_repaint, retrait_voix, audio_upscale, audio_restaure, tts_dialogue, vfx_flipbook, anim_loop, rife_interp, video, video_vace, video_multishot, video_s2v, h3_ref2va, monoplan_ia, open_water
   • Style Consistency & Utilities  : ip_adapter, face_depth, ocr_image, upscale, batch
   • Craft Suite (headless Rust apps): miniature, carte_fin, icone_jeu, titre_anime, prepa_i2v, filigrane_batch, doc_texte, classeur_donnees, rapport_deck, planche_pdf, maquette_ui, photo_develop, son_convertir, ocr_pdf, projet_montage
 ```
@@ -1719,3 +1719,17 @@ uv run python main.py -w upscale -i godot_assets/casque.png --factor 4 --upscale
   uv run python main.py -w dance_sheet --dance-no-clips -o sheet_only   # sheet + amorce (~35 min)
   ```
 * **Status (2026-11-20)**: ✅ chain **user-validated end-to-end** (page verdicts; the port itself pending its real-path night leg `dance_sheet_workflow`, queued in `scripts/tests_nuit.sh`).
+
+#### 4.28. `musique_ace_music` — Direct Text2Music (ACE-Music V1 Flash, Vulkan)
+
+Direct music/song generation from a style prompt via the `ace_music` family (audio.cpp ≥ v0.9.8-mr3-acemusic, ACE-Music V1 Flash q4_0 GGUF, hybrid looped LM + flow-matching DiT + stereo spectral decoder, 48 kHz). **Quality user-validated 2026-12-14** ("très bien métal etc") — strong on metal and adjacent genres; genre control is imprecise on dark subgenres (a gothic rock prompt drifted to metal), so write the target style explicitly.
+
+* **Command**:
+  ```bash
+  uv run python main.py -w musique_ace_music "melodic death metal, galloping riffs, double kick, harmonic solo" --duration 30
+  ```
+* **Flags** (shared global surface only): `prompt` (positional/`-p`), `--duration` (default 30 s), `--seed` (default 42), `--output`/`--output-dir`, `--music-backend` (`vulkan` default, `cpu` fallback).
+* **Engine recipe** (core `generer_musique_ace_music`): `--task gen --family ace_music` — **no `--task-route`** (this family rejects it, unlike ace_step), sampler/step defaults (ab3, 15 intervals), retries Vulkan ×2 → CPU, anti-silence guard, model `C:\Modeles_LLM\ACE-Music-V1-Flash-GGUF\ace-music-v1-flash-q4_0.gguf` (env override `ACE_MUSIC_MODEL_PATH`).
+* **Outputs** (`output/musique_ace_music/<name>/`): `piece.wav` (48 kHz stereo PCM16, de-clicked) + `piece.mp3` (192k preview), LUFS logged.
+* **Performance**: ~RTF 1.6 on RX 6950 XT Vulkan (48 s wall for 30 s audio; the cuDNN 6.4× claim upstream does not apply to our Vulkan path), peak commit ~9.6 GB.
+* **Status (2026-12-14)**: ✅ engine user-validated (first local ace_music generation, verdict "ok pas mal, pas du gothic mais très bien métal etc") — MEMORY_BANK §1.78. ACE-Step 1.5 (`music_bg`/`chanson`/`musique_adn`) remains the DEFAULT music engine (planner-enforced BPM/key, seamless loops); use `musique_ace_music` for direct one-shot text2music/songs.
