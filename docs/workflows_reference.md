@@ -1728,7 +1728,8 @@ Direct music/song generation from a style prompt via the `ace_music` family (aud
   ```bash
   uv run python main.py -w musique_ace_music "melodic death metal, galloping riffs, double kick, harmonic solo" --duration 30
   ```
-* **Flags** (shared global surface only): `prompt` (positional/`-p`), `--duration` (default 30 s), `--seed` (default 42), `--output`/`--output-dir`, `--music-backend` (`vulkan` default, `cpu` fallback).
+* **Flags** (shared global surface only): `prompt` (positional/`-p`), `--duration` (default 30 s), `--seed` (default 42), `--output`/`--output-dir`, `--music-backend` (`vulkan` default, `cpu` fallback), **`--lyrics`** (hosted in music_bg, `[Instrumental]` sentinel = instrumental; anything else = song), `--langue` (hosted in chanson, default `en` here).
+* **Songs recipe** (user-validated 2026-12-14, "musique et voix ok"): the workflow appends the validated sing-instruction sentence ("Sing the supplied lyrics in order with verse and chorus sections.") to the caption and passes the lyrics with `[Verse]`/`[Chorus]` section tags — supplying lyrics without a singing caption stays instrumental. Vocals are synthesized natively (no eSpeak). Output folder gets a `_song_` / `_instr_` marker; HTDemucs vocal-stem check measured ratio 0.53 (vocals present).
 * **Engine recipe** (core `generer_musique_ace_music`): `--task gen --family ace_music` — **no `--task-route`** (this family rejects it, unlike ace_step), sampler/step defaults (ab3, 15 intervals), retries Vulkan ×2 → CPU, anti-silence guard, model `C:\Modeles_LLM\ACE-Music-V1-Flash-GGUF\ace-music-v1-flash-q4_0.gguf` (env override `ACE_MUSIC_MODEL_PATH`).
 * **Outputs** (`output/musique_ace_music/<name>/`): `piece.wav` (48 kHz stereo PCM16, de-clicked) + `piece.mp3` (192k preview), LUFS logged.
 * **Performance**: ~RTF 1.6 on RX 6950 XT Vulkan (48 s wall for 30 s audio; the cuDNN 6.4× claim upstream does not apply to our Vulkan path), peak commit ~9.6 GB.

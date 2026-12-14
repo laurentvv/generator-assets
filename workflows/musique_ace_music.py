@@ -17,6 +17,7 @@ Output: WAV (48 kHz stereo PCM16, de-clicked) + MP3 preview, LUFS measured.
 """
 
 import os
+import re
 from typing import Any, Dict, List
 
 from core.config import DEFAULT_OUTPUT_DIR, slugifier_texte
@@ -43,8 +44,10 @@ class MusiqueAceMusicWorkflow(BaseWorkflow):
 
     # CLI declarations (audit §2.2): reuses the shared global flags only —
     # --prompt, --duration (hosted in sfx), --seed, --output, --output-dir,
-    # --music-backend (hosted in music_bg). No exclusive parameter: the
-    # validated recipe keeps the sampler/step engine defaults (ab3, 15).
+    # --music-backend (hosted in music_bg, which also hosts --lyrics with a
+    # "[Instrumental]" default), --langue (hosted in chanson). No exclusive
+    # parameter: the validated recipe keeps the sampler/step engine defaults
+    # (ab3, 15).
     PARAMETRES: List[dict] = []
 
     def run(self, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -55,15 +58,37 @@ class MusiqueAceMusicWorkflow(BaseWorkflow):
         seed = int(seed) if seed is not None and int(seed) >= 0 else 42
         duree = float(params.get("duration") or 0) or 30.0
         backend = params.get("music_backend") or "vulkan"
+        # --lyrics is hosted by music_bg with the "[Instrumental]" default:
+        # anything else (non-empty, not that sentinel) = song with vocals.
+        brut_lyrics = (params.get("lyrics") or "").strip()
+        lyrics = None if brut_lyrics in ("", "[Instrumental]") else brut_lyrics
+        langue = params.get("langue") or "en"
 
+        # Slug from the user-facing prompt BEFORE the singing-instruction
+        # mutation below — the recipe sentence must not leak into folder names.
         nom = slugifier_texte(params.get("output") or prompt)[:60]
+
+        if lyrics:
+            # Validated songs recipe (2026-12-14 night sweep, user "musique et
+            # voix ok"): supplying lyrics alone stays instrumental — the
+            # caption must instruct the singing, and the lyrics carry
+            # [Verse]/[Chorus] section tags (same convention as the ACE-Step
+            # chanson route). Word-boundary check: a bare "sing" substring
+            # would false-positive on words like "using".
+            if not re.search(r"\bsing\w*\b", prompt.lower()):
+                prompt = prompt.rstrip(" .") + (
+                    ". Sing the supplied lyrics in order with verse and chorus sections."
+                )
+            self.log(f"Song mode: lyrics supplied ({langue}) — singing instruction appended", "🎤")
+
         dossier = params.get("output_dir") or ""
         if not dossier or dossier == DEFAULT_OUTPUT_DIR:
-            # Suffix seed + duration in the folder name: a same-prompt rerun
-            # with another seed/duration must not overwrite the previous piece
-            # (caught live 2026-12-14: a seed sweep overwrote two validated
-            # pieces sharing the prompt slug).
-            dossier = os.path.join("output", "musique_ace_music", f"{nom}_s{seed}_d{int(duree)}")
+            # Suffix song/seed/duration in the folder name: a same-prompt
+            # rerun with another seed/duration/mode must not overwrite the
+            # previous piece (caught live 2026-12-14: a seed sweep overwrote
+            # two validated pieces sharing the prompt slug).
+            mode = "song" if lyrics else "instr"
+            dossier = os.path.join("output", "musique_ace_music", f"{nom}_{mode}_s{seed}_d{int(duree)}")
         os.makedirs(dossier, exist_ok=True)
 
         self.log(f"ACE-Music V1 Flash generation (seed {seed}, {duree:.0f} s) — backend {backend}", "🎸")
@@ -74,6 +99,8 @@ class MusiqueAceMusicWorkflow(BaseWorkflow):
             duree=duree,
             graine=seed,
             backend=backend,
+            lyrics=lyrics,
+            langue=langue,
             log=lambda m: self.log(m, "   "),
         )
         # De-click before export (generated audio starts mid-waveform, §1.50)
@@ -89,5 +116,7 @@ class MusiqueAceMusicWorkflow(BaseWorkflow):
             "backend": backend_utilise,
             "duree": duree,
             "seed": seed,
+            "song": bool(lyrics),
+            "langue": langue if lyrics else None,
             "files": [wav, mp3],
         }
