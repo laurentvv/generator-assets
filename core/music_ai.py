@@ -303,6 +303,8 @@ def generer_musique_ace_music(
     duree: float = 30.0,
     graine: int = 42,
     backend: str = "vulkan",
+    lyrics: Optional[str] = None,
+    langue: str = "en",
     log: Callable[[str], None] = print,
     timeout_s: int = 2400,
 ) -> Tuple[str, str]:
@@ -318,6 +320,13 @@ def generer_musique_ace_music(
       empty lyrics = instrumental by default
     - sampler/step defaults (ab3, 15 intervals) kept as-is
     - ~RTF 1.6 on Vulkan RDNA2 (48 s wall for 30 s audio)
+
+    Songs (lyrics non-empty): the vocals are synthesized natively by the
+    model (no eSpeak, unlike yingmusic) — user-validated "musique et voix
+    ok" on the 2026-12-14 night sweep. NOTE: supplying lyrics alone is not
+    enough to get vocals; the caption must instruct the singing (the
+    workflow layer appends the validated sing-instruction sentence, lyrics
+    carry [Verse]/[Chorus] section tags like the ACE-Step chanson route).
     """
     exe = resoudre_audiocpp()
     if not os.path.exists(exe):
@@ -345,6 +354,8 @@ def generer_musique_ace_music(
         ]
         if graine >= 0:
             cmd += ["--seed", str(int(graine))]
+        if lyrics and lyrics.strip():
+            cmd += ["--lyrics", lyrics, "--language", langue]
         return cmd
 
     backends = ["vulkan", "cpu"] if backend in ("vulkan", "auto") else ["cpu"]
