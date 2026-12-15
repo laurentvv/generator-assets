@@ -23,7 +23,7 @@ _MODULES_ORDONNES = [
     "audio_ambience", "music_bg", "beat_sync", "voix_off", "voix_robot", "voix_perso", "lfm3_tts", "chanson", "musique_adn", "musique_ace_music",
     "musique_essence", "retrait_voix", "outfit", "video", "video_vace", "video_s2v", "video_multishot", "h3_ref2va", "monoplan_ia", "open_water",
     "makehuman_clothes", "character_makeup", "asset_blendkit", "audio_upscale", "audio_restaure", "ocr_pdf", "rapport_deck", "projet_montage",
-    "animal_godot", "acestep_cover", "audio_repaint", "voix_conversion",
+    "animal_godot", "acestep_cover", "audio_repaint", "voix_conversion", "cpp_3d_styles",
 ]
 
 _decouverts = sorted(

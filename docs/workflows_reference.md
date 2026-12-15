@@ -1734,3 +1734,18 @@ Direct music/song generation from a style prompt via the `ace_music` family (aud
 * **Outputs** (`output/musique_ace_music/<name>/`): `piece.wav` (48 kHz stereo PCM16, de-clicked) + `piece.mp3` (192k preview), LUFS logged.
 * **Performance**: ~RTF 1.6 on RX 6950 XT Vulkan (48 s wall for 30 s audio; the cuDNN 6.4× claim upstream does not apply to our Vulkan path), peak commit ~9.6 GB.
 * **Status (2026-12-14)**: ✅ engine user-validated (first local ace_music generation, verdict "ok pas mal, pas du gothic mais très bien métal etc") — MEMORY_BANK §1.78. ACE-Step 1.5 (`music_bg`/`chanson`/`musique_adn`) remains the DEFAULT music engine (planner-enforced BPM/key, seamless loops); use `musique_ace_music` for direct one-shot text2music/songs.
+
+#### 4.29. `cpp_3d_styles` — Procedural Look Clip (cpp-3d-styles catalogue, CPU software raytracing)
+
+Renders a catalogue look as a self-contained 6-second film from the [cpp-3d-styles](https://github.com/petergpt/cpp-3d-styles) library (MIT): 630 numbered styles, each a C++20 software-raytraced clip (1024×576 @ 24 fps, 144 frames) plus a teachable recipe (Form / Surface / Light / Motion). **No model, no weights, no GPU**: pure CPU rendering piped as rawvideo into FFmpeg (libx264 crf 15, bt709, faststart). **User-validated 2026-12-15** ("c magnifique" — style 503 preview + full clip). Upstream lives as a READ-ONLY clone (`D:\GIT_EXT\cpp-3d-styles`, env `CPP_3D_STYLES_REPO`); every render works on a fresh extraction under `output/cpp_3d_styles/study-<N>/`.
+
+* **Command**:
+  ```bash
+  uv run python main.py -w cpp_3d_styles --style-number 503                      # full 6 s clip (1 min 49 s wall)
+  uv run python main.py -w cpp_3d_styles --style-query "rain soaked neon reflections" --style-preview 76   # PNG still of the check frame
+  ```
+* **Flags** (exclusive `--style-*` namespace): `--style-number` (catalogue number), `--style-query` (best-match search; describe the LOOK, keep the plot out), `--style-width` (default 1024 — the canonical `clips/<id>.mp4` output path is kept only at 1024, other widths land in `src/*/scratch/`), `--style-preview` (comma frame list → PNG proofs; omit for the full clip).
+* **Windows port** (applied automatically to every extraction, idempotent — upstream renders on Mac/Linux only): `clang++` → `g++` (MSYS2 16.2, same flags); `python3` → `python` (Microsoft Store alias stub); `subprocess ['bash',...]` → absolute Git Bash path — **the Windows PATH resolves bare `bash` to `C:\Windows\System32\bash.exe` = the WSL stub, which builds an ELF binary Windows cannot exec (WinError 193)**; `_setmode(_O_BINARY)` guard inserted in every entry `main.cpp`/`studio.cpp` — without it, text-mode stdout turns every `\n` into `\r\n` and the renderer's RGB byte-count check fails ("Incorrect RGB byte count").
+* **Outputs** (`output/cpp_3d_styles/study-<N>[-k]/`): `clips/<id>.mp4` (144 frames, ffprobe-verified) or PNG previews under `src/*/scratch/`; the recipe (Form/Surface/Light/Motion) is printed before each render.
+* **Performance** (measured): 0.37 s/frame on the wet-enamel example; style 503 full clip = 1 min 49 s wall including compile (~5 s) and single-thread x264 crf 15. CPU-only → runs in parallel with GPU generation jobs.
+* **Status (2026-12-15)**: ✅ user-validated (styles 503 photoreal tram + 426 paper-theatre pigs, both layouts) — MEMORY_BANK §1.79. Look library for ai-doc2video b-roll and Godot-adjacent inspiration; the `enamel.hpp` material header (wear attached to moving metal) is directly reusable.

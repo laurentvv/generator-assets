@@ -2828,6 +2828,50 @@
  ],
  [
   [
+   "--style-number"
+  ],
+  "style_number",
+  "_StoreAction",
+  "None",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
+   "--style-preview"
+  ],
+  "style_preview",
+  "_StoreAction",
+  "None",
+  null,
+  null,
+  null
+ ],
+ [
+  [
+   "--style-query"
+  ],
+  "style_query",
+  "_StoreAction",
+  "None",
+  null,
+  null,
+  null
+ ],
+ [
+  [
+   "--style-width"
+  ],
+  "style_width",
+  "_StoreAction",
+  "1024",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
    "--t5xxl"
   ],
   "t5xxl",

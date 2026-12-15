@@ -203,6 +203,7 @@ within a binary version (ggml arithmetic changes across audio.cpp versions alter
 | 4×4 VFX particle sheet | `vfx_flipbook` | `-w vfx_flipbook "fire explosion"` |
 | Animated texture/shader loop | `anim_loop` | `-w anim_loop -i texture.png` |
 | Procedural storm-sea backdrop loop (WebGL2 physics ocean, MIT; silent; GPU-light ~1.5 min/10 s 1080p24; loops need `lightning=0` in `--ow-params`) | `open_water` | `-w open_water --ow-loop` |
+| Procedural 6-second look clip from the cpp-3d-styles catalogue (630 styles — photoreal to paper-craft; pure C++20 software raytracing, CPU-only, no model, GPU stays free; ~2 min/clip 1024×576; auto Windows port + ffprobe-verified 144 frames; USER VALIDATED 2026-12-15) | `cpp_3d_styles` | `-w cpp_3d_styles --style-number 503` or `--style-query "rain soaked neon reflections" --style-preview 76` |
 | Style consistency across assets (IP-Adapter) | `ip_adapter` | `-w ip_adapter -i reference.png` |
 
 **`h3_ref2va`: ALWAYS `--turbo`** (distilled 8-step LoRA, user-validated: ~38 min instead of

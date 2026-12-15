@@ -338,6 +338,12 @@ DEFAULT_ACE_MUSIC_GGUF = os.getenv(
     "ACE_MUSIC_MODEL_PATH",
     os.path.join(DEFAULT_ACE_MUSIC_DIR, "ace-music-v1-flash-q4_0.gguf"),
 )
+
+# Procedural C++ look clips (cpp-3d-styles, MIT — upstream read-only clone).
+# Render happens on the CPU (software raytracing): the GPU stays free.
+DEFAULT_CPP_3D_STYLES_REPO = os.getenv("CPP_3D_STYLES_REPO", r"D:\GIT_EXT\cpp-3d-styles")
+DEFAULT_GIT_BASH = os.getenv("GIT_BASH_PATH", r"C:\Program Files\Git\bin\bash.exe")
+
 DEFAULT_SA3_MEDIUM_MODEL = os.getenv(
     "SA3_MEDIUM_MODEL_PATH",
     chercher_fichier_modele(os.path.join("Stable-Audio-3-Medium-GGUF", "stable-audio-3-medium-f16.gguf")),
@@ -1125,6 +1131,7 @@ _WORKFLOW_LICENCE_MAP: dict[str, tuple[str, str, Optional[str]]] = {
         "Use procedural engine or curated CC0/commercial packs in web-assets",
     ),
     "open_water": (LICENCE_COMMERCIAL, "MIT (open-water WebGL2 procedural)", None),
+    "cpp_3d_styles": (LICENCE_COMMERCIAL, "MIT (cpp-3d-styles procedural C++ renders, no model weights)", None),
     "ocr_image": (LICENCE_COMMERCIAL, "Apache-2.0 (MiniCPM-OCR-1.0)", None),
     "image_vers_svg": (LICENCE_COMMERCIAL, "MIT (baidu/Unlimited-SVG + markldn GGUF quant)", None),
     "image_vers_pbr": (LICENCE_COMMERCIAL, "Apache-2.0 (aimpowerment/ComfyUI-PBR-Material-Generator, no model weights)", None),
