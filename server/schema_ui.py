@@ -41,6 +41,7 @@ WORKFLOW_FAMILY = {
     "video": "video", "video_vace": "video", "video_s2v": "video", "video_multishot": "video",
     "h3_ref2va": "video", "monoplan_ia": "video", "rife_interp": "video",
     "vfx_flipbook": "video", "anim_loop": "video", "open_water": "video", "gif_export": "video",
+    "cpp_3d_styles": "video",
     "voix_off": "voice", "voix_perso": "voice", "voix_robot": "voice",
     "voix_conversion": "voice", "tts_dialogue": "voice", "audio_upscale": "voice",
     "audio_restaure": "voice",
@@ -268,6 +269,19 @@ WORKFLOW_META = {
             "storm preset defaults to UNSEEDED lightning=0.7 — add lightning=0 for loops.",
             "elev<0 needs ≥10 s rendered warm-up (--ow-warm) or the first seconds dip dark.",
             "Output is silent: the game/channel lays its own music bed.",
+        ],
+    },
+    "cpp_3d_styles": {
+        "primary": ["style_number", "style_query", "style_preview"],
+        "estimate": "≈2 min / 6 s clip 1024×576 (CPU-only, GPU stays free)",
+        "presets": [
+            {"name": "Wet streets tram (validated 503)", "values": {"style_number": 503}},
+            {"name": "Paper theatre lamp (validated 426)", "values": {"style_number": 426}},
+        ],
+        "warnings": [
+            "CPU software raytracing: run check_charge first, do not stack with heavy GPU jobs.",
+            "Style catalogue numbers map to stable ids (503→126c) — read recipe.json, never guess.",
+            "Requires the read-only clone D:\\GIT_EXT\\cpp-3d-styles (env CPP_3D_STYLES_REPO).",
         ],
     },
 }
