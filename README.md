@@ -163,6 +163,8 @@ uv run python main.py -w <workflow_name> [options]
 | **`rife_interp`** | AI frame rate multiplication up to 60 FPS preserving alpha transparency | `uv run python main.py -w rife_interp -i spritesheet.png --factor 2` | [Specs](docs/workflows_reference.md#47-rife_interp--ai-frame-rate-multiplication-60-fps) |
 | **`gif_export`** | Deterministic transparent GIF + APNG + RGBA frames from a video or PNG sequence (255-color palette invariant, alpha QA gate, optional Godot sprite sheet — ported from video-gif-studio, MIT) | `uv run python main.py -w gif_export -i clip.mp4 --width 640` | [Specs](docs/workflows_reference.md#54-gif_export--deterministic-transparent-gif-apng--rgba-frames-alpha-qa-gate) |
 
+> 🎭 **[Showcase — original look clips](https://github.com/laurentvv/generator-assets/releases/tag/cpp-3d-styles-showcase-v1)**: three catalogue looks adapted in scene code and rendered locally on CPU — violet "Tram of the Void" (#503, *L'Héritier du Vide* mood), blue-paper piglets (#426), emerald/violet freezer neon (#341) — with the untouched originals for before/after comparison.
+
 ---
 
 ### 🔊 3. Music, Voice & Audio Design
