@@ -22,14 +22,14 @@
     },
     "hf-mem": {
       "source": "huggingface/skills",
-      "ref": "b76dfd959d2b2efdd4ccd385df702a962b659cf2",
+      "ref": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
       "files": {
         "SKILL.md": "f5e8976964d372b3c1f1fdf879317e6fdc00d04688d7ef2542ba78dd787bcbe1"
       }
     },
     "vulnerability-scanner": {
       "source": "davila7/claude-code-templates",
-      "ref": "f895228e66280e2ce70f55730d189475514f34da",
+      "ref": "130dba87f5223d117aff09704622a86429bb1f38",
       "files": {
         "SKILL.md": "4e3d487497ccec5a67eac82203b0988308fdef223500dd142bfae6015e46bbbc",
         "references/ai-and-agents.md": "a1a7ba63758f07edb26ffb2e00dbd7b0d9d2740e44409c3f80353a39af9f0aff",
