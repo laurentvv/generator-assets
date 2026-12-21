@@ -49,4 +49,9 @@ exclude = [".agents"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "needs_model: needs a local GGUF/engine model (gate it behind an env var named in the skip reason)",
+    "needs_gpu: needs the AMD GPU (heavy generation paths — never in the default suite)",
+    "needs_network: performs real network I/O (excluded from offline runs)",
+]
 

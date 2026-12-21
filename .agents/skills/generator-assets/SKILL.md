@@ -250,6 +250,14 @@ exists.
   `output/tests_nuit/build_validation_html_20261124.py` — base64 media, players,
   ✅/❌/⚠️ verdict buttons + note, localStorage, copy-back recap), generated at test
   end and opened in the browser + sound. A raw file path is NOT a validation deliverable;
+- **Verdict vocabulary for subjective outputs** (ported from the humanoit fitting skills):
+  **PASS** = the user cleared THIS exact version (evidence named: file + seed) — an interim
+  render or "improved vs last try" is NOT a PASS; **REWORK** = a visible/audible defect
+  remains → fix and re-run the SAME comparison; **UNVERIFIED** = proof missing (no listen,
+  no screenshot, no gate run) → obtain it before reporting done. Measured numbers (RTF,
+  VRAM, gate exits, durations) never confer subjective-quality approval — only listening or
+  looking does. Metrics decide deterministic gates (`alpha_qa`, QC pre-upscale, load check),
+  humans decide looks;
 - Repository rule: a user-validated test becomes a workflow; a non-validated test is recorded in
   `docs/MEMORY_BANK.md` — never create a workflow for a non-validated recipe;
 - Operational pitfall encountered → record it in `docs/MEMORY_BANK.md` (section of the relevant

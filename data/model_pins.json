@@ -1,0 +1,112 @@
+{
+  "format": "generator-assets-model-pins-1",
+  "pins": {
+    "audio-cpp--ACE-Music-V1-Flash-GGUF/ace-music-v1-flash-f16.gguf": {
+      "bytes": 10301631456,
+      "group": "ACE-Music-V1-Flash-GGUF",
+      "license": "other",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "b6cc18103fd0ab6292abfed3390697f4767b4ee9f6d897f8ad54a9d85cccfb92",
+      "url": "https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF/resolve/main/ace-music-v1-flash-f16.gguf"
+    },
+    "audio-cpp--ACE-Music-V1-Flash-GGUF/ace-music-v1-flash-q4_0.gguf": {
+      "bytes": 4889680864,
+      "group": "ACE-Music-V1-Flash-GGUF",
+      "license": "other",
+      "path": "C:/Modeles_LLM/ACE-Music-V1-Flash-GGUF/ace-music-v1-flash-q4_0.gguf",
+      "previous": [
+        {
+          "bytes": 4889678528,
+          "sha256": "6c29a9a25f1f4f4d303f36437f0a7055d4ecffcedb7d6a8885d61370fb66b9b3"
+        }
+      ],
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "revision_note": "local q4_0 downloaded 2026-12-12 (validated); upstream re-published with updated GGUF metadata (+2336 B)",
+      "sha256": "f29daa96bcb624b4961ce24b92797cf33638bbb04cc28f921211d90a0b63a942",
+      "url": "https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF/resolve/main/ace-music-v1-flash-q4_0.gguf"
+    },
+    "audio-cpp--ACE-Music-V1-Flash-GGUF/ace-music-v1-flash-q8_0.gguf": {
+      "bytes": 6772988896,
+      "group": "ACE-Music-V1-Flash-GGUF",
+      "license": "other",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "3b4269826d5229b4a7dfa0dabc31fed0a88217a99372372e7e0062f343fba2c6",
+      "url": "https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF/resolve/main/ace-music-v1-flash-q8_0.gguf"
+    },
+    "audio-cpp--ACE-Music-V1-Flash-GGUF/light-beside-the-water-f16.wav": {
+      "bytes": 17280044,
+      "group": "ACE-Music-V1-Flash-GGUF",
+      "license": "other",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "c5ffc7e64840886a78d99230147a7e09ecafd9f3d42e5b9f8d6ee0eb7f8223e6",
+      "url": "https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF/resolve/main/demos/light-beside-the-water-f16.wav"
+    },
+    "audio-cpp--ACE-Music-V1-Flash-GGUF/light-beside-the-water-q4_0-30s.wav": {
+      "bytes": 5760044,
+      "group": "ACE-Music-V1-Flash-GGUF",
+      "license": "other",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "812cabb40d4cee4c227eb9904ebaa473918598870343c1c4f74c8445767d2265",
+      "url": "https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF/resolve/main/demos/light-beside-the-water-q4_0-30s.wav"
+    },
+    "audio-cpp--ACE-Music-V1-Flash-GGUF/light-beside-the-water-q8.wav": {
+      "bytes": 17280044,
+      "group": "ACE-Music-V1-Flash-GGUF",
+      "license": "other",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "01e9ca59db70b9cbd21da6cd3ec2aa6ba9d448337849e85597fc2c1e7ce7ef35",
+      "url": "https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF/resolve/main/demos/light-beside-the-water-q8.wav"
+    },
+    "audio-cpp--ACE-Music-V1-Flash-GGUF/piano-trio-q8.wav": {
+      "bytes": 5760044,
+      "group": "ACE-Music-V1-Flash-GGUF",
+      "license": "other",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "768da50b23a38ba82ceff765aa18076841a4f6010820ec91a7c47b14e3fd711c",
+      "url": "https://huggingface.co/audio-cpp/ACE-Music-V1-Flash-GGUF/resolve/main/demos/piano-trio-q8.wav"
+    },
+    "audio-cpp--audio.cpp-gguf/mossformer2-se-48k-f32.gguf": {
+      "bytes": 221204900,
+      "group": "audio.cpp-gguf",
+      "license": "other",
+      "path": "C:/Modeles_LLM/MossFormer2-GGUF/mossformer2-se-48k-f32.gguf",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "5bf9c8bfc1b08a0c7a655a3cbd408967f0c807ad8cab3a3365cad5b8f743246c",
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/MossFormer2-GGUF/mossformer2-se-48k-f32.gguf"
+    },
+    "audio-cpp--audio.cpp-gguf/mossformer2-sr-48k-f16.gguf": {
+      "bytes": 219883232,
+      "group": "audio.cpp-gguf",
+      "license": "other",
+      "path": "C:/Modeles_LLM/MossFormer2-GGUF/mossformer2-sr-48k-f16.gguf",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "03cc96163a039b64ee048c9852731395661fd647d88ff752dc4035ff3b7ff680",
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/MossFormer2-GGUF/mossformer2-sr-48k-f16.gguf"
+    },
+    "audio-cpp--audio.cpp-gguf/mossformer2-ss-16k-f16.gguf": {
+      "bytes": 112087204,
+      "group": "audio.cpp-gguf",
+      "path": "C:/Modeles_LLM/MossFormer2-GGUF/mossformer2-ss-16k-f16.gguf",
+      "sha256": "44f36996d5d86583d13670b0d7284d069df48e432f7f2262275a6676d815feb5",
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/MossFormer2-GGUF/mossformer2-ss-16k-f16.gguf"
+    },
+    "audio-cpp--audio.cpp-gguf/mossformer2-ss-16k-f32.gguf": {
+      "bytes": 223123620,
+      "group": "audio.cpp-gguf",
+      "license": "other",
+      "publisher": "audio-cpp",
+      "revision": "main",
+      "sha256": "a8cd233d4763834202506dea277760add06e4d057dd98de637286c0e01d91c54",
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/MossFormer2-GGUF/mossformer2-ss-16k-f32.gguf"
+    }
+  }
+}
