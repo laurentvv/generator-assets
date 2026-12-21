@@ -198,6 +198,17 @@ def telecharger(url: str, dest: str, nb_travailleurs: int = NB_TRAVAILLEURS_DEFA
         if sha256_attendu:
             log(f"🔒 SHA-256 pin from Hugging Face metadata: {sha256_attendu}")
 
+    # Idempotence: destination already present AND pin-verified → skip entirely
+    # (zero network). A file that exists without a verifiable digest is
+    # re-downloaded: unverified bytes never get a free pass.
+    if os.path.exists(dest) and sha256_attendu:
+        digest = file_sha256(dest)
+        if digest == sha256_attendu:
+            log(f"✅ {dest} already present and SHA-256 verified — skipping download "
+                "(delete it to force a re-download).")
+            return
+        log(f"⚠️  {dest} exists but does NOT match the pin ({digest[:12]}…) — re-downloading over it.")
+
     total = taille_totale(url)
     if bytes_attendus is not None and total != bytes_attendus:
         raise RuntimeError(
