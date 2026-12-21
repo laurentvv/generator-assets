@@ -291,7 +291,11 @@ def main():
         if pin is None:
             print(f"✗ Unknown pin: {args.catalog_key} — list keys in data/model_pins.json")
             sys.exit(1)
-        url = pin["url"]
+        url = pin.get("url")
+        if not url:
+            print(f"✗ Pin {args.catalog_key!r} has no url — add one with "
+                  "scripts/model_pins.py record or edit data/model_pins.json")
+            sys.exit(1)
         # With --pin the first positional is the DESTINATION (url comes from the pin).
         dest = pin.get("path") or args.destination or args.url
         if not dest:
