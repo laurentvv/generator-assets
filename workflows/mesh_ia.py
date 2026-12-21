@@ -58,6 +58,11 @@ class MeshIaWorkflow(BaseWorkflow):
              help="mesh_ia engine: trellis = TRELLIS.2 (default, validated 2026-09-06) | pixal3d = TRELLIS.2 fine-tune with pixel-aligned projection (flat colors + crisp lettering in ONE pass, no repaint; VALIDATED 2026-10-02 'super'; 512 ≈ 14 min, +32 %% vs trellis; weights vegax87/Pixal3D). (--moteur itself is taken by voix_off.)"),
         dict(flags=("--fov",), type=float, default=None,
              help="Horizontal FOV in degrees — pixal3d only (default: engine 49.13°; a wrong FOV shows as silhouette drift/thickness, not a crash)."),
+        dict(flags=("--no-texture",), dest="no_texture", action="store_true", default=False,
+             help="Geometry-only draft: skip the PBR texture bake (trellis-cli --no-texture). "
+                  "Fast shape-validation leg — e.g. chained before the textured run by "
+                  "blender-ia's img2render --draft-gate; the silhouette gates (IoU + flat card) "
+                  "need no texture."),
     ]
 
     def run(self, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -77,6 +82,7 @@ class MeshIaWorkflow(BaseWorkflow):
         res = int(params.get("res") or 512)
         if res not in (512, 1024, 1536):
             raise ValueError(f"Invalid resolution {res} (512, 1024 or 1536).")
+        texture = not bool(params.get("no_texture"))
         seed = params.get("seed")
         if seed is not None:
             seed = int(seed)
@@ -104,22 +110,25 @@ class MeshIaWorkflow(BaseWorkflow):
         elif not os.path.exists(input_image):
             raise FileNotFoundError(f"Source image not found: {input_image}")
 
-        # 2. TRELLIS.2 / Pixal3D : image → GLB PBR
+        # 2. TRELLIS.2 / Pixal3D : image → GLB PBR (or geometry-only draft)
         estime = DUREES_ESTIMEES.get(res, "?")
+        legere = "geometry-only draft, " if not texture else ""
         if moteur == "pixal3d":
-            self.log(f"Pixal3D image → 3D (res {res}, one-pass flat colors; 512 ≈ 14 min on RX 6950 XT) — output: {dossier}", "🧊")
+            self.log(f"Pixal3D image → 3D (res {res}, {legere}one-pass flat colors; 512 ≈ 14 min on RX 6950 XT) — output: {dossier}", "🧊")
         else:
-            self.log(f"TRELLIS.2 image → 3D (res {res}, {estime} on RX 6950 XT) — output: {dossier}", "🧊")
+            self.log(f"TRELLIS.2 image → 3D (res {res}, {legere}{estime} on RX 6950 XT) — output: {dossier}", "🧊")
         resultat = generer_mesh_trellis(
             image_path=input_image,
             output_dir=dossier,
             nom_base=nom_base,
             res=res,
             seed=seed,
+            texture=texture,
             moteur=moteur,
             fov=fov,
         )
-        self.log(f"PBR GLB generated in {_formater_duree(resultat['duree_s'])}: {resultat['glb']}", "✅")
+        kind = "geometry-only GLB" if not texture else "PBR GLB"
+        self.log(f"{kind} generated in {_formater_duree(resultat['duree_s'])}: {resultat['glb']}", "✅")
 
         # 3. OPTIONAL mesh reduction for the runtime (master kept)
         #    trellis outputs 150-300 k faces: pass --faces-cible N (e.g.: 30000)
@@ -178,6 +187,7 @@ class MeshIaWorkflow(BaseWorkflow):
             "date": datetime.now().isoformat(timespec="seconds"),
             "res": res,
             "moteur": moteur,
+            "texture": texture,
             "fov": fov,
             "seed": resultat.get("seed"),
             "faces_cible": faces_cible or None,

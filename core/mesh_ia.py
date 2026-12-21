@@ -126,7 +126,9 @@ def generer_mesh_trellis(
     base = os.path.splitext(glb_path)[0] + "_base.png"
     if os.path.exists(ply):
         retour["ply"] = ply
-    if os.path.exists(base):
+    # A geometry-only run produces no atlas: never report a stale one left by a
+    # previous textured run in the same directory (recap board would mix runs).
+    if texture and os.path.exists(base):
         retour["base_png"] = base
     return retour
 
