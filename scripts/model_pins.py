@@ -74,7 +74,7 @@ def cmd_seed_repo(args) -> int:
         return 1
     try:
         entries = [
-            e for e in hf_tree_entries(args.repo, datasets=args.datasets)
+            e for e in hf_tree_entries(args.repo, args.revision or "main", datasets=args.datasets)
             if e.get("lfs") and (not args.prefix or e.get("path", "").startswith(args.prefix))
         ]
     except (requests.RequestException, PinCatalogError) as e:

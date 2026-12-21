@@ -68,7 +68,11 @@ def import_pack(
         raise PackExistsError(f"Destination already exists: {target}. No files were replaced.")
     # Realpath guard (humanoit package-store pathFor): a planted symlink must
     # not redirect the source root away from the reviewed location.
-    if os.path.realpath(source) != str(source.resolve()):
+    # NOTE: os.path.realpath() resolves symlinks while os.path.abspath() does
+    # NOT — comparing against abspath is what makes the guard fire (Path.
+    # resolve() would resolve symlinks too and the check would never trigger;
+    # Kilo review of PR #105).
+    if os.path.realpath(source) != os.path.abspath(source):
         raise PackError(f"Source directory is a link: {source}")
 
     for name in pins:
@@ -93,7 +97,7 @@ def import_pack(
     try:
         for name, pin in pins.items():
             src = source / name
-            if os.path.realpath(src) != str(src.resolve()):
+            if os.path.realpath(src) != os.path.abspath(src):
                 raise PackError(f"Source member is a link: {src}")
             fd = os.open(stage / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             written = 0
