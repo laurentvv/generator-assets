@@ -33,6 +33,9 @@ import urllib.request
 from pathlib import Path
 from typing import Dict, List, Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.model_pins import gate_release_asset  # noqa: E402
+
 # UTF-8 support on Windows consoles (avoids cp1252 UnicodeEncodeError)
 if sys.platform == "win32":
     try:
@@ -378,7 +381,8 @@ def action_verifier(install_dir: Path) -> None:
     print("=" * 70 + "\n")
 
 
-def action_telecharger_release(install_dir: Path, backup: bool = True) -> bool:
+def action_telecharger_release(install_dir: Path, backup: bool = True,
+                               record_pin: bool = False) -> bool:
     """Downloads and installs the latest official Vulkan release for Windows."""
     log_step("Downloading the latest GitHub Vulkan release")
 
@@ -401,6 +405,18 @@ def action_telecharger_release(install_dir: Path, backup: bool = True) -> bool:
     try:
         install_dir.mkdir(parents=True, exist_ok=True)
         telecharger_fichier_avec_progression(asset_url, temp_zip)
+
+        # 2b. Pin gate (verified-download pattern, humanoit package-download.mjs):
+        # fail-closed on a (bytes, sha256) mismatch — the finally below deletes
+        # the archive, nothing is extracted from untrusted bytes.
+        gate_ok, gate_msg = gate_release_asset(
+            "stable-diffusion.cpp", asset_name or "vulkan-asset.zip",
+            str(temp_zip), record=record_pin,
+        )
+        log_info(f"Pin gate: {gate_msg}")
+        if not gate_ok:
+            log_error("Pin gate FAILED — installation aborted.")
+            return False
 
         # 3. Extraction
         log_step("Extracting the binaries into " + str(install_dir))
@@ -614,6 +630,11 @@ def main() -> None:
         help="Downloads and installs the latest official GitHub Vulkan x64 release."
     )
     parser.add_argument(
+        "--record-pin", action="store_true",
+        help="With --download: record the downloaded asset SHA-256 into data/model_pins.json "
+             "(call it on a build you accept as reference)."
+    )
+    parser.add_argument(
         "--build", action="store_true",
         help="Builds natively from the Git sources with Vulkan (CMake + MSVC)."
     )
@@ -676,7 +697,8 @@ def main() -> None:
         sys.exit(0)
 
     if args.download:
-        succes = action_telecharger_release(args.install_dir, backup=not args.no_backup)
+        succes = action_telecharger_release(args.install_dir, backup=not args.no_backup,
+                                            record_pin=args.record_pin)
         sys.exit(0 if succes else 1)
 
     if args.build:
