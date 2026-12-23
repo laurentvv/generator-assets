@@ -8,7 +8,8 @@ Engines: qwen3-tts 1.7B (default with a reference, Apache-2.0, --instruct expres
 VoxCPM2 (default without reference, Apache-2.0, cloning without transcript),
 Fish S2-Pro (inline tags [whisper]/[excited], research licence),
 Fish Audio Drama 3 (MoE native voice or cloning with transcript, Community License),
-KittenTTS2 (zero-shot only, 24 kHz, Apache-2.0).
+KittenTTS2 (zero-shot only, 24 kHz, Apache-2.0),
+Gradium Phonon 40M (zero-shot only, per-language pack, 24 kHz, CC-BY-NC-4.0).
 
 Pipeline: level control/normalization of the reference (gap ≤ 2026-09-06:
 recording at -39 LUFS → normalization -18 LUFS), automatic ASR transcription if the
@@ -26,12 +27,13 @@ from workflows.base import BaseWorkflow, WorkflowRegistry
 
 @WorkflowRegistry.register
 class VoixOffWorkflow(BaseWorkflow):
-    """Cloned/expressive voice-over (qwen3-tts / VoxCPM2 / Fish S2-Pro / Drama 3 GGUF, Vulkan) normalized for YouTube."""
+    """Cloned/expressive voice-over (qwen3-tts / VoxCPM2 / Fish S2-Pro / Drama 3 / KittenTTS2 / Phonon GGUF, Vulkan) normalized for YouTube."""
 
     name = "voix_off"
     description = ("Expressive reading of a text by local TTS (audio.cpp Vulkan) with "
                    "optional voice cloning — qwen3-tts/VoxCPM2 (Apache-2.0), Fish S2-Pro, "
-                   "Drama 3 (MoE, Community License) or KittenTTS2 (zero-shot, 24 kHz), "
+                   "Drama 3 (MoE, Community License), KittenTTS2 (zero-shot, 24 kHz) or "
+                   "Gradium Phonon 40M (zero-shot, 24 kHz, CC-BY-NC-4.0), "
                    "normalized output -16 LUFS + MP3")
 
     emoji = "🎙️"
