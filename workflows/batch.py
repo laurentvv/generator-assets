@@ -76,11 +76,8 @@ class BatchWorkflow(BaseWorkflow):
             merged_params.update(task)
             merged_params["output_dir"] = output_dir
 
-            wf_cls = WorkflowRegistry.get(wf_nom)
-            wf_instance = wf_cls(self.config)
-
             try:
-                res = wf_instance.run(merged_params)
+                res = WorkflowRegistry.get(wf_nom)(self.config).run(merged_params)
                 resultats.append(res)
             except Exception as e:
                 echecs.append({"prompt": prompt, "workflow": wf_nom, "erreur": str(e)})

@@ -68,6 +68,7 @@ def centrer_et_recadrer(
     marge_ratio: float = 0.06
 ) -> Image.Image:
     """Detects the bounding box and centers the object in a square canvas with margin."""
+    image_rgba = image_rgba.convert("RGBA")
     boite = image_rgba.getbbox()
     if boite:
         contenu = image_rgba.crop(boite)
@@ -75,7 +76,9 @@ def centrer_et_recadrer(
         marge = max(1, int(cote * marge_ratio))
         canevas_dim = cote + 2 * marge
         canvas = Image.new("RGBA", (canevas_dim, canevas_dim), (0, 0, 0, 0))
-        canvas.paste(contenu, ((canevas_dim - contenu.width) // 2, (canevas_dim - contenu.height) // 2), contenu)
+        # No paste mask: on an empty canvas it would multiply alpha by itself
+        # and darken the soft edges.
+        canvas.paste(contenu, ((canevas_dim - contenu.width) // 2, (canevas_dim - contenu.height) // 2))
         resultat = canvas
     else:
         resultat = image_rgba
@@ -105,7 +108,7 @@ def post_process_asset(
     else:  # "auto", "birefnet", "rmbg", "ia"
         try:
             from core.segmentation import detourer_ia
-            detouree = detourer_ia(image)
+            detouree = detourer_ia(image, strict=True)
         except Exception as e:
             print(f"⚠️ [ImageOps] Falling back to floodfill background removal: {e}")
             detouree = detourer_fond_blanc(image, tolerance=tolerance)
@@ -356,7 +359,7 @@ def assembler_spritesheet(
         if img.size != (cell_w, cell_h):
             img = img.resize((cell_w, cell_h), Image.Resampling.LANCZOS)
 
-        sheet.paste(img, (x, y), img)
+        sheet.paste(img.convert("RGBA"), (x, y))
         metadata["frames"].append({
             "name": nom,
             "index": idx,

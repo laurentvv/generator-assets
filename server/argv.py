@@ -26,6 +26,28 @@ def _truthy(value: Any) -> bool:
     return value is True or (isinstance(value, str) and value.strip().lower() in _TRUTHY)
 
 
+def _flag_with_value(flag: str, value: str) -> List[str]:
+    """argparse reads a separate "-x" token as an option: glue it to its flag."""
+    if value.startswith("-") and not _is_number(value):
+        return [f"{flag}={value}"]
+    return [flag, value]
+
+
+def _is_number(value: str) -> bool:
+    try:
+        float(value)
+    except ValueError:
+        return False
+    return True
+
+
+def prompt_argv(prompt: str) -> List[str]:
+    """Positional prompt, or --prompt=… when it could be mistaken for a flag."""
+    if not prompt:
+        return []
+    return [f"--prompt={prompt}"] if prompt.startswith("-") else [prompt]
+
+
 def build_argv(workflow: str, params: Dict[str, Any]) -> Tuple[List[str], str]:
     """Return (flags_argv, prompt). The caller prepends `main.py -w <workflow>`.
 
@@ -60,7 +82,7 @@ def build_argv(workflow: str, params: Dict[str, Any]) -> Tuple[List[str], str]:
             for item in items:
                 item = str(item).strip()
                 if item:
-                    argv.extend([param["flag"], item])
+                    argv.extend(_flag_with_value(param["flag"], item))
             continue
 
         text = str(value).strip()
@@ -78,6 +100,6 @@ def build_argv(workflow: str, params: Dict[str, Any]) -> Tuple[List[str], str]:
                 float(text)
             except ValueError as exc:
                 raise ArgvError(f"{param['flag']} expects a number") from exc
-        argv.extend([param["flag"], text])
+        argv.extend(_flag_with_value(param["flag"], text))
 
     return argv, prompt

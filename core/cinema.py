@@ -76,9 +76,10 @@ def conformer_amorce_16_9(source: str, destination: str, largeur: int = 832,
     w, h = img.size
     cible = 16.0 / 9.0
     if abs(w / h - cible) > 0.005:
-        nouvelle_l = int(h * cible)
-        x0 = max(0, (w - nouvelle_l) // 2)
-        img = img.crop((x0, 0, x0 + nouvelle_l, h))
+        # Center crop on the side that overflows (width or height).
+        crop_w, crop_h = min(w, int(h * cible)), min(h, int(w / cible))
+        x0, y0 = (w - crop_w) // 2, (h - crop_h) // 2
+        img = img.crop((x0, y0, x0 + crop_w, y0 + crop_h))
     img = img.resize((largeur, hauteur), Image.Resampling.LANCZOS)
     img.save(destination, quality=100)
     return destination

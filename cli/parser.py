@@ -322,6 +322,12 @@ def dests_explicites(parseur: argparse.ArgumentParser, argv: list[str]) -> set[s
         if not token.startswith("-"):
             continue
         cle = token.split("=", 1)[0]
+        if cle not in flag_to_dest:
+            if cle.startswith("--"):  # unambiguous abbreviation (--guid → --guidance)
+                candidats = [flag for flag in flag_to_dest if flag.startswith(cle)]
+                cle = candidats[0] if len({flag_to_dest[flag] for flag in candidats}) == 1 else ""
+            else:  # glued short form (-s1024)
+                cle = token[:2]
         if cle in flag_to_dest:
             explicites.add(flag_to_dest[cle])
     return explicites

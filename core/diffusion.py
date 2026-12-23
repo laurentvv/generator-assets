@@ -172,6 +172,9 @@ def generer_image_vulkan(
     is_chroma = est_modele_chroma(sd_model)
     is_flux = est_modele_flux(sd_model)
 
+    # A missing guide must stop here, not silently become a long unguided render.
+    if init_img and not os.path.exists(init_img):
+        raise FileNotFoundError(f"Init image not found: {init_img}")
     if control_image and not os.path.exists(control_image):
         raise FileNotFoundError(f"ControlNet control image not found: {control_image}")
     if (control_image or control_net) and not (control_image and control_net):
@@ -293,7 +296,7 @@ def generer_image_vulkan(
             else:
                 commande.extend(["-s", "-1"])
 
-            if init_img and os.path.exists(init_img):
+            if init_img:
                 commande.extend(["-i", init_img, "--strength", str(strength)])
 
             if control_image and control_net:
@@ -612,6 +615,12 @@ def generer_video_vulkan(
     leveraging Vulkan hardware acceleration (Wan 2.1/2.2, LTX-2.3/2.5, MiniMax-H3).
     Supports Text-to-Video (T2V), Image-to-Video (I2V), First & Last Frame (FLF2V), and Video-to-Video (V2V).
     """
+    # A missing guide must stop here, not silently become a long unguided render.
+    for chemin, role in ((init_img, "Init image"), (end_img, "End keyframe"),
+                         (control_video_dir, "Control video folder")):
+        if chemin and not os.path.exists(chemin):
+            raise FileNotFoundError(f"{role} not found: {chemin}")
+
     modele_effectif = resoudre_modele_video(model_path)
     vae_effectif = resoudre_vae_video(vae_path)
     t5xxl_effectif = resoudre_t5xxl_video(t5xxl_path)
@@ -659,11 +668,11 @@ def generer_video_vulkan(
     if negative_prompt:
         commande.extend(["-n", negative_prompt])
 
-    if init_img and os.path.exists(init_img):
+    if init_img:
         commande.extend(["--init-img", init_img])
-    if end_img and os.path.exists(end_img):
+    if end_img:
         commande.extend(["--end-img", end_img])
-    if control_video_dir and os.path.exists(control_video_dir):
+    if control_video_dir:
         commande.extend(["--control-video", control_video_dir])
 
     # VRAM optimization: the 1.3B models fit 100% in VRAM (16 GB).

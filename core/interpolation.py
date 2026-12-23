@@ -11,23 +11,7 @@ import numpy as np
 from PIL import Image
 
 from core.config import DEFAULT_RIFE_MODEL, resoudre_modele_onnx
-
-_SESSION_CACHE = {}
-
-
-def _get_onnx_session(model_path: str):
-    """Retrieves or caches the ONNX RIFE session."""
-    global _SESSION_CACHE
-    if model_path not in _SESSION_CACHE:
-        import onnxruntime as ort
-        available = ort.get_available_providers()
-        preferred = []
-        if "DmlExecutionProvider" in available:
-            preferred.append("DmlExecutionProvider")
-        if "CPUExecutionProvider" in available:
-            preferred.append("CPUExecutionProvider")
-        _SESSION_CACHE[model_path] = ort.InferenceSession(model_path, providers=preferred or available)
-    return _SESSION_CACHE[model_path]
+from core.onnx_runtime import get_onnx_session
 
 
 def _pad_image_tensor(tensor: np.ndarray, multiple: int = 32) -> Tuple[np.ndarray, int, int]:
@@ -57,7 +41,7 @@ def interpoler_paire_rife(
         return Image.blend(img0.convert("RGBA"), img1.convert("RGBA"), 0.5)
 
     try:
-        session = _get_onnx_session(chemin)
+        session = get_onnx_session(chemin)
         w, h = img0.size
 
         # Prepare the RGB channels
@@ -104,15 +88,19 @@ def interpoler_sequence(
     model_path: Optional[str] = None
 ) -> List[Image.Image]:
     """
-    Multiplies the frame count of a sequence by a factor (2x or 4x).
+    Multiplies the frame count of a sequence by a power of two (2x, 4x, 8x…):
+    every pass inserts one frame between each pair.
     """
     if facteur <= 1 or len(trames) < 2:
         return trames
 
-    sequence_courante = trames
-    passes = 1 if facteur == 2 else 2  # 2 passes for 4x
+    if facteur & (facteur - 1):
+        raise ValueError(f"The interpolation factor must be a power of two (2, 4, 8…), got {facteur}.")
 
-    for p in range(passes):
+    sequence_courante = trames
+    passes = facteur.bit_length() - 1
+
+    for _ in range(passes):
         nouvelle_sequence = []
         n = len(sequence_courante)
 

@@ -8,26 +8,10 @@ Generates high-fidelity Normal Maps, Roughness, Height, AO and the Godot 4 ORM p
 import os
 from typing import Dict, Optional
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
 from core.config import DEFAULT_DEEPBUMP_MODEL, resoudre_modele_onnx
-
-_SESSION_CACHE = {}
-
-
-def _get_onnx_session(model_path: str):
-    """Retrieves or caches the ONNX session."""
-    global _SESSION_CACHE
-    if model_path not in _SESSION_CACHE:
-        import onnxruntime as ort
-        available = ort.get_available_providers()
-        preferred = []
-        if "DmlExecutionProvider" in available:
-            preferred.append("DmlExecutionProvider")
-        if "CPUExecutionProvider" in available:
-            preferred.append("CPUExecutionProvider")
-        _SESSION_CACHE[model_path] = ort.InferenceSession(model_path, providers=preferred or available)
-    return _SESSION_CACHE[model_path]
+from core.onnx_runtime import get_onnx_session
 
 
 def _creer_fenetre_hanning_2d(taille: int) -> np.ndarray:
@@ -35,6 +19,14 @@ def _creer_fenetre_hanning_2d(taille: int) -> np.ndarray:
     w1d = np.hanning(taille)
     w2d = np.outer(w1d, w1d).astype(np.float32)
     return np.maximum(w2d, 1e-4)
+
+
+def _encoder_normales(vecteurs: np.ndarray, strength: float) -> Image.Image:
+    """(3, H, W) vectors in [-1, 1] → OpenGL normal map, relief scaled by `strength`."""
+    nx, ny = vecteurs[0] * strength, vecteurs[1] * strength
+    nz = np.maximum(vecteurs[2], 0.01)
+    normales = np.stack([nx, ny, nz], axis=-1) / np.sqrt(nx**2 + ny**2 + nz**2)[..., None]
+    return Image.fromarray(((normales * 0.5 + 0.5) * 255.0).clip(0, 255).astype(np.uint8), mode="RGB")
 
 
 def estimer_normal_deepbump(
@@ -52,7 +44,7 @@ def estimer_normal_deepbump(
         return generer_normal_map(image, strength=strength * 3.5)
 
     try:
-        session = _get_onnx_session(chemin)
+        session = get_onnx_session(chemin)
         img_gray = image.convert("L")
         w_orig, h_orig = img_gray.size
 
@@ -63,12 +55,7 @@ def estimer_normal_deepbump(
             tensor = arr[np.newaxis, np.newaxis, :, :].astype(np.float32)
             input_name = session.get_inputs()[0].name
             out = session.run(None, {input_name: tensor})[0][0]
-            # out shape: (3, 256, 256)
-            norm_rgb = np.transpose(out, (1, 2, 0))
-            # Normalize and convert to uint8
-            norm_rgb = (norm_rgb * 255.0).clip(0, 255).astype(np.uint8)
-            norm_img = Image.fromarray(norm_rgb, mode="RGB").resize((w_orig, h_orig), Image.BILINEAR)
-            return norm_img
+            return _encoder_normales(out * 2.0 - 1.0, strength).resize((w_orig, h_orig), Image.BILINEAR)
 
         # Sliding-window processing with overlap to avoid seams
         tile_size = 256
@@ -78,10 +65,10 @@ def estimer_normal_deepbump(
         # Padding so the image is fully covered by tiles
         pad_x = (stride - (w_orig % stride)) % stride
         pad_y = (stride - (h_orig % stride)) % stride
-        img_padded = ImageOps.expand(img_gray, (0, 0, pad_x + tile_size, pad_y + tile_size), fill=128)
-        w_pad, h_pad = img_padded.size
-
-        arr_padded = np.array(img_padded, dtype=np.float32) / 255.0
+        # (mirrored: a flat gray border would be read as a relief edge)
+        arr_padded = np.pad(np.array(img_gray, dtype=np.float32) / 255.0,
+                            ((0, pad_y + tile_size), (0, pad_x + tile_size)), mode="symmetric")
+        h_pad, w_pad = arr_padded.shape
 
         # Accumulators for normal vector (X, Y, Z) and weights
         accum = np.zeros((3, h_pad, w_pad), dtype=np.float32)
@@ -108,28 +95,7 @@ def estimer_normal_deepbump(
             accum[c] /= poids
 
         # Crop back to the original area
-        nx = accum[0, :h_orig, :w_orig]
-        ny = accum[1, :h_orig, :w_orig]
-        nz = accum[2, :h_orig, :w_orig]
-
-        # Adjust the normal intensity
-        nx *= strength
-        ny *= strength
-        nz = np.maximum(nz, 0.01)
-
-        # Re-normalize each vector (nx, ny, nz)
-        longueur = np.sqrt(nx**2 + ny**2 + nz**2)
-        nx /= longueur
-        ny /= longueur
-        nz /= longueur
-
-        # Conversion to OpenGL Normal Map color space (R=X, G=Y, B=Z) in [0, 255]
-        r = ((nx * 0.5 + 0.5) * 255.0).clip(0, 255).astype(np.uint8)
-        g = ((ny * 0.5 + 0.5) * 255.0).clip(0, 255).astype(np.uint8)
-        b = ((nz * 0.5 + 0.5) * 255.0).clip(0, 255).astype(np.uint8)
-
-        norm_arr = np.stack([r, g, b], axis=-1)
-        return Image.fromarray(norm_arr, mode="RGB")
+        return _encoder_normales(accum[:, :h_orig, :w_orig], strength)
 
     except Exception as e:
         print(f"❌ [DeepPBR] DeepBump error: {e}")

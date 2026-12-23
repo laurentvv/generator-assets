@@ -147,7 +147,9 @@ def list_jobs(statuses: Optional[tuple] = None, limit: int = 30) -> List[Dict[st
 
 
 def pending_jobs() -> List[Dict[str, Any]]:
-    return list_jobs(("pending",), limit=1000)
+    """Queued jobs, oldest first (the order the worker runs them in)."""
+    rows = _query("SELECT * FROM jobs WHERE status = 'pending' ORDER BY created_at, rowid LIMIT 1000")
+    return [dict(row) for row in rows]
 
 
 def mark_orphans_interrupted() -> int:
@@ -228,18 +230,25 @@ def outputs_missing_media(limit: int) -> List[str]:
 
 def prune_outputs(existing: set) -> None:
     """Remove rows whose file disappeared (existing = set of live paths)."""
-    rows = _query("SELECT path FROM outputs")
-    dead = [row["path"] for row in rows if row["path"] not in existing]
-    for path in dead:
-        _execute("DELETE FROM outputs WHERE path = ?", (path,))
+    with _lock:
+        conn = _connection()
+        dead = [(row["path"],) for row in conn.execute("SELECT path FROM outputs") if row["path"] not in existing]
+        if dead:
+            conn.executemany("DELETE FROM outputs WHERE path = ?", dead)
+            conn.commit()
 
 
 def link_recent_outputs(job_id: str, workflow: str, since: float) -> int:
-    """Attach unlinked outputs created after `since` to the finished job."""
+    """Attach the outputs written after `since` to the finished job.
+
+    A file already owned by an older job moves to this one when it was
+    rewritten (fixed seed, same name); the 1 s clock slack applies to files
+    without an owner only, so back-to-back jobs never steal from each other.
+    """
     cur = _execute(
         """UPDATE outputs SET job_id = ?, workflow = ?
-           WHERE mtime >= ? AND (job_id IS NULL OR job_id = ?)""",
-        (job_id, workflow, since - 1.0, job_id),
+           WHERE mtime >= ? OR (mtime >= ? AND job_id IS NULL)""",
+        (job_id, workflow, since, since - 1.0),
     )
     return cur.rowcount
 

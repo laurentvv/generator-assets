@@ -5,23 +5,28 @@ Run:  uv run python -m server   (http://127.0.0.1:8765 — localhost only)
 """
 
 import asyncio
+import heapq
+import html
 import json
+import os
 import re
-import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from server import assets, db, introspection, paths
 from server import jobs as jobs_mod
 from server.argv import ArgvError
 from server.events import hub
+from server.load_gate import run_load_gate
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -39,7 +44,8 @@ UPLOAD_ALLOWED_EXT = {
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
 
-def create_app() -> FastAPI:
+def create_app(allowed_hosts: Optional[Sequence[str]] = None) -> FastAPI:
+    """Build the console; `allowed_hosts` rejects any other Host header."""
     paths.ensure_dirs()
     db.init()
 
@@ -70,6 +76,19 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="generator-assets console", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def refuse_cross_site_writes(request: Request, call_next: Any) -> Response:
+        """The console has no login: a foreign page must not launch jobs through it."""
+        origin = request.headers.get("origin")
+        if (origin and request.method not in ("GET", "HEAD", "OPTIONS")
+                and urlsplit(origin).netloc != request.headers.get("host")):
+            return Response("cross-site request refused", status_code=403)
+        return await call_next(request)
+
+    if allowed_hosts:
+        # Added last = outermost: checked before anything else runs.
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
 
     # ---------------------------------------------------------------- pages
 
@@ -109,7 +128,7 @@ def create_app() -> FastAPI:
     async def workflow_page(request: Request, workflow: str) -> HTMLResponse:
         entry = introspection.get(workflow)
         if entry is None:
-            return HTMLResponse(f"unknown workflow {workflow}", status_code=404)
+            return HTMLResponse(f"unknown workflow {html.escape(workflow)}", status_code=404)
         snapshot = manager().snapshot()
         presets_json = json.dumps(entry["presets"])
         prefill = dict(request.query_params)
@@ -162,7 +181,7 @@ def create_app() -> FastAPI:
 
     @app.get("/partials/file-picker", response_class=HTMLResponse)
     async def file_picker(field: str = "input", kind: str = "image") -> HTMLResponse:
-        groups = picker_groups(kind)
+        groups = await asyncio.to_thread(picker_groups, kind)
         return HTMLResponse(render("partials/file_picker.html", groups=groups, field=field, kind=kind))
 
     @app.get("/partials/asset-detail", response_class=HTMLResponse)
@@ -203,7 +222,7 @@ def create_app() -> FastAPI:
         workflow = str(form.get("workflow") or "")
         entry = introspection.get(workflow)
         if entry is None:
-            return HTMLResponse(f"unknown workflow {workflow}", status_code=400)
+            return HTMLResponse(f"unknown workflow {html.escape(workflow)}", status_code=400)
         params: Dict[str, Any] = {}
         for key in set(form.keys()):
             if key == "workflow" or key not in entry["params"]:
@@ -263,33 +282,19 @@ def create_app() -> FastAPI:
                 f'<button type="button" class="btn px-2 py-0.5 text-[10px]" '
                 f'@click="$dispatch(\'ga-pick\', {{field: picker.field, path: \'{rel}\'}})">use it</button>'
             )
-        return JSONResponse({"ok": True, "path": rel, "url": f"/files?p={rel}"})
+        return JSONResponse({"ok": True, "path": rel, "url": file_url(rel)})
 
     @app.get("/files")
-    async def files(request: Request, p: str = "") -> Response:
+    async def files(p: str = "") -> Response:
         try:
             resolved = paths.resolve_allowed(p)
         except paths.UnsafePath:
             return Response("forbidden", status_code=403)
         if not resolved.is_file():
             return Response("not found", status_code=404)
-        size = resolved.stat().st_size
-        range_header = request.headers.get("range")
-        if range_header:
-            span = assets.parse_range(range_header, size)
-            if span is None:
-                return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
-            start, end = span
-            chunk = await asyncio.to_thread(assets.read_range, resolved, start, end)
-            return Response(chunk, status_code=206, media_type=assets.mime_for(resolved), headers={
-                "Content-Range": f"bytes {start}-{end}/{size}",
-                "Accept-Ranges": "bytes",
-                "Content-Length": str(len(chunk)),
-                "Cache-Control": "private, max-age=60",
-            })
-        return FileResponse(resolved, media_type=assets.mime_for(resolved), headers={
-            "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=60",
-        })
+        # FileResponse answers Range requests itself, streamed in small chunks.
+        return FileResponse(resolved, media_type=assets.mime_for(resolved),
+                            headers={"Cache-Control": "private, max-age=60"})
 
     @app.get("/thumbs/{name}")
     async def thumbs(name: str) -> Response:
@@ -300,7 +305,7 @@ def create_app() -> FastAPI:
             return Response("not found", status_code=404)
         media = "image/png" if name.endswith(".png") else "image/webp"
         return FileResponse(target, media_type=media,
-                            headers={"Cache-Control": "private, max-age=86400"})
+                            headers={"Cache-Control": "private, max-age=60"})
 
     @app.get("/api/system")
     async def system_api() -> JSONResponse:
@@ -350,9 +355,13 @@ def create_app() -> FastAPI:
 
 # ----------------------------------------------------------------- helpers --
 
+def file_url(rel: str) -> str:
+    return f"/files?p={quote(rel)}"
+
+
 def globals_for_templates() -> Dict[str, Any]:
     return {
-        "file_url": lambda rel: f"/files?p={rel}",
+        "file_url": file_url,
         "thumb_of": _thumb_of,
         "wave_of": _wave_of,
         "kind_icon": lambda kind: KIND_ICONS.get(kind, "📁"),
@@ -438,51 +447,36 @@ def machine_snapshot() -> Dict[str, Any]:
     }
 
 
-async def run_load_gate() -> tuple:
-    """Standalone gate run for the dashboard card (same semantics as jobs)."""
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            sys.executable, str(paths.SCRIPT_CHECK_CHARGE),
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-        )
-        raw, _ = await asyncio.wait_for(proc.communicate(), timeout=330)
-    except (OSError, asyncio.TimeoutError) as exc:
-        return True, f"gate unavailable: {exc}"
-    return proc.returncode != 1, raw.decode("utf-8", errors="replace")
-
-
 def picker_groups(kind: str) -> List[Dict[str, Any]]:
-    """File groups for the input picker dialog (uploads, inputs, outputs)."""
-    groups: List[Dict[str, Any]] = []
+    """File groups for the input picker dialog (uploads, inputs, outputs), newest first."""
     wanted = {kind} if kind not in ("file", "folder") else set(assets.EXTENSIONS)
-    if kind == "file":
-        wanted |= {"doc"}
-
-    def collect(label: str, roots: List[Path], limit: int) -> None:
-        items: List[Dict[str, Any]] = []
-        for root in roots:
-            if not root.exists():
-                continue
-            if kind == "folder":
-                items.extend({"path": paths.relpath_for(directory), "name": directory.name, "thumb": None}
-                             for directory in root.rglob("*") if directory.is_dir())
-            else:
-                for file in root.rglob("*"):
-                    if len(items) >= limit:
-                        break
-                    if file.is_file() and assets.classify(file) in wanted:
-                        rel = paths.relpath_for(file)
-                        if rel.startswith("output/_webui/"):
-                            continue
-                        items.append({"path": rel, "name": file.name,
-                                      "thumb": assets.thumbnail(file) if kind == "image" else None})
-            if len(items) >= limit:
-                break
-        if items:
-            items.sort(key=lambda item: item["path"])
-            groups.append({"label": label, "items": items[:limit]})
-
-    collect("Uploads", [paths.UPLOAD_DIR], 24)
-    collect("Validated inputs (godot_assets/)", [paths.REPO_ROOT / "godot_assets"], 40)
-    collect("Generated (output/)", [paths.REPO_ROOT / "output"], 40)
+    sources = (
+        ("Uploads", paths.UPLOAD_DIR, 24),
+        ("Validated inputs (godot_assets/)", paths.REPO_ROOT / "godot_assets", 40),
+        ("Generated (output/)", paths.REPO_ROOT / "output", 40),
+    )
+    groups: List[Dict[str, Any]] = []
+    for label, root, limit in sources:
+        newest = heapq.nlargest(limit, _picker_candidates(root, kind, wanted))
+        if newest:
+            groups.append({"label": label, "items": [
+                {"path": paths.relpath_for(entry), "name": entry.name,
+                 "thumb": assets.thumbnail(entry) if kind == "image" else None}
+                for _mtime, entry in newest
+            ]})
     return groups
+
+
+def _picker_candidates(root: Path, kind: str, wanted: set) -> Iterator[Tuple[float, Path]]:
+    """(mtime, path) of every selectable entry, the runtime _webui tree excluded."""
+    for dirpath, dirnames, filenames in os.walk(root):
+        if Path(dirpath) == root and "_webui" in dirnames:
+            dirnames.remove("_webui")
+        for name in dirnames if kind == "folder" else filenames:
+            entry = Path(dirpath) / name
+            if kind != "folder" and assets.classify(entry) not in wanted:
+                continue
+            try:
+                yield entry.stat().st_mtime, entry
+            except OSError:
+                continue  # vanished during the walk

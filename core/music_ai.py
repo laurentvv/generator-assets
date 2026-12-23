@@ -731,6 +731,8 @@ def estimer_bpm(audio: np.ndarray, sr: int) -> Optional[float]:
     """Estimates the tempo (BPM) by autocorrelation of the onset envelope (60-180 BPM)."""
     mono = _mono(audio)
     hop, fen = 256, 1024
+    if len(mono) < fen + hop:
+        return None
     n_frames = max(2, (len(mono) - fen) // hop)
     frames = np.lib.stride_tricks.sliding_window_view(mono, fen)[::hop][:n_frames]
     energie = np.log10(np.sqrt((frames ** 2).mean(axis=1)) + 1e-10)
@@ -806,6 +808,38 @@ def _rms_db_cumul(cumsum_carres: np.ndarray, debut: int, fin: int) -> float:
     return 10.0 * np.log10(max(energie, 1e-12))
 
 
+def _fondu_puissance_egale(sortant: np.ndarray, entrant: np.ndarray) -> np.ndarray:
+    """Equal-power crossfade: starts on `sortant`, ends on `entrant` (same length)."""
+    t = np.linspace(0.0, np.pi / 2.0, len(sortant))[:, None]
+    return sortant * np.cos(t) + entrant * np.sin(t)
+
+
+def _raccorder_boucle(audio: np.ndarray, debut: int, fin: int, xf_max: int) -> Tuple[np.ndarray, int]:
+    """
+    Cuts audio[debut:fin] and hides the wrap without changing its length.
+
+    The crossfade needs audio from OUTSIDE the cut: either the end of the loop
+    fades into what precedes `debut` (preferred, the attack of the first beat
+    stays intact), or the head starts on what follows `fin`. When the loop
+    spans the whole take, both ends get a 2 ms ramp instead of a click.
+    Returns (loop, crossfade length in samples).
+    """
+    boucle = audio[debut:fin].copy()
+    avant, apres = min(xf_max, debut), min(xf_max, len(audio) - fin)
+    if avant > 8 and avant >= apres:
+        boucle[-avant:] = _fondu_puissance_egale(boucle[-avant:], audio[debut - avant:debut])
+        return boucle, avant
+    if apres > 8:
+        boucle[:apres] = _fondu_puissance_egale(audio[fin:fin + apres], boucle[:apres])
+        return boucle, apres
+    rampe_n = min(xf_max, max(1, xf_max // 10))
+    if rampe_n > 1:
+        rampe = np.linspace(0.0, 1.0, rampe_n)[:, None]
+        boucle[:rampe_n] *= rampe
+        boucle[-rampe_n:] *= rampe[::-1]
+    return boucle, 0
+
+
 def fabriquer_boucle_percussive(
     audio: np.ndarray, sr: int, bpm: float, duree_cible: float = 12.0
 ) -> Tuple[np.ndarray, Dict]:
@@ -879,13 +913,7 @@ def fabriquer_boucle_percussive(
     score, debut, fin, mesures, couture = meilleur
     debut = _trouver_passage_zero(audio, debut, sr, fenetre_ms=5.0)
     fin = min(n_total, _trouver_passage_zero(audio, fin, sr, fenetre_ms=5.0))
-    boucle = audio[debut:fin].copy()
-
-    xf = min(int(0.020 * sr), len(boucle) // 4)
-    if xf > 8:
-        tail = boucle[-xf:].copy()
-        t = np.linspace(0.0, np.pi / 2.0, xf)
-        boucle[:xf] = boucle[:xf] * np.cos(t)[:, None] + tail * np.sin(t)[:, None]
+    boucle, xf = _raccorder_boucle(audio, debut, fin, min(int(0.020 * sr), (fin - debut) // 4))
 
     infos = {
         "strategie": "percussive",
@@ -913,9 +941,8 @@ def fabriquer_boucle_ambiante(
     xf = min(int(crossfade_s * sr), (len(segment) - 1) // 2)
     boucle = segment[:-xf].copy() if xf > 0 else segment.copy()
     if xf > 8:
-        queue = segment[-xf:].copy()
-        t = np.linspace(0.0, np.pi / 2.0, xf)
-        boucle[:xf] = boucle[:xf] * np.cos(t)[:, None] + queue * np.sin(t)[:, None]
+        # The head starts on the removed tail (it follows the last kept sample).
+        boucle[:xf] = _fondu_puissance_egale(segment[-xf:], boucle[:xf])
 
     infos = {
         "strategie": "ambiante",

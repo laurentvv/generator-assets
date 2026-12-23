@@ -18,7 +18,7 @@
     <div class="grid grid-cols-2 gap-1.5">
       {% for item in group['items'] %}
         <button type="button"
-                @click="$dispatch('ga-pick', {field: '{{ field }}', path: '{{ item['path'] }}'})"
+                @click="$dispatch('ga-pick', {field: {{ field | tojson | forceescape }}, path: {{ item['path'] | tojson | forceescape }}})"
                 class="flex items-center gap-2 rounded-lg border border-line-soft bg-surface-2/50 px-2 py-1.5 text-left transition hover:border-accent/40 hover:bg-surface-3/60">
           {% if item['thumb'] %}
             <img src="{{ item['thumb'] }}" class="size-9 rounded object-cover" alt="" loading="lazy">

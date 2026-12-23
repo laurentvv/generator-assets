@@ -154,6 +154,15 @@ def preparer_reference(chemin_ref: str, dossier_travail: str) -> str:
     os.makedirs(dossier_travail, exist_ok=True)
     base = os.path.splitext(os.path.basename(chemin_ref))[0]
     wav_converti = os.path.join(dossier_travail, f"ref_{base}.wav")
+    if os.path.exists(wav_converti) and os.path.getmtime(wav_converti) < os.path.getmtime(chemin_ref):
+        print(f"♻️ Reference {chemin_ref} changed since its last conversion → converted again.")
+        os.remove(wav_converti)
+        # The cached transcripts describe the previous voice: set aside, not
+        # deleted (they may have been corrected by hand).
+        for suffixe in ("", "_norm"):
+            transcript = os.path.join(dossier_travail, f"ref_{base}{suffixe}_transcript.txt")
+            if os.path.exists(transcript):
+                os.replace(transcript, transcript + ".old")
     if not os.path.exists(wav_converti):
         run_engine(
             [ffmpeg, "-hide_banner", "-y", "-i", chemin_ref,

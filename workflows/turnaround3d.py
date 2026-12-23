@@ -78,8 +78,8 @@ class Turnaround3DWorkflow(BaseWorkflow):
         planche = Image.new("RGBA", (largeur_totale, hauteur_totale), (30, 30, 35, 255))
 
         # Paste Front on the left and Profile on the right
-        planche.paste(images_vues[0], (0, 0), images_vues[0])
-        planche.paste(images_vues[1], (cell_size, 0), images_vues[1])
+        planche.alpha_composite(images_vues[0].convert("RGBA"), (0, 0))
+        planche.alpha_composite(images_vues[1].convert("RGBA"), (cell_size, 0))
 
         # Draw discreet guide lines (eyes, shoulders, hips, feet)
         draw = ImageDraw.Draw(planche)

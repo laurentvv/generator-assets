@@ -15,9 +15,7 @@ caller gets the server stopped in all cases (try/finally in generate_pbr_maps).
 """
 
 import json
-import socket
 import subprocess
-import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -25,6 +23,8 @@ import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+from core.local_server import free_port, start_server, stop_server
 
 # Node exposed by the custom node (pbr_material_node.py, NODE_CLASS_MAPPINGS).
 PBR_NODE_NAME = "FullPBRThreeJSPreview"
@@ -58,13 +58,6 @@ _HEALTH_TIMEOUT_S = 180.0  # torch import + init measured ~21 s cold; keep margi
 _QUEUE_TIMEOUT_S = 300.0  # per image (CPU mode: a 1024^2 image runs in seconds)
 
 
-def free_port() -> int:
-    """Returns a free localhost port for the headless server."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
 def start_comfyui(
     comfyui_dir: str,
     python_exe: str,
@@ -73,7 +66,7 @@ def start_comfyui(
     """Starts ComfyUI headless and waits for /system_stats.
 
     Returns (process, port, log_path). The caller MUST stop the process (see
-    stop_comfyui). Raises RuntimeError with the log path if the server dies
+    stop_server). Raises RuntimeError with the log path if the server dies
     or never becomes ready. CPU mode by default: the PBR node runs pure
     tensor math, so the GPU is neither needed nor contended.
     """
@@ -83,56 +76,14 @@ def start_comfyui(
         raise FileNotFoundError(f"ComfyUI python interpreter not found: {python_exe}")
 
     port = free_port()
-    log_handle = tempfile.NamedTemporaryFile(
-        prefix="comfyui_pbr_", suffix=".log", delete=False, mode="w"
-    )
-    log_path = log_handle.name
-    command = [
-        python_exe,
-        "main.py",
-        "--port", str(port),
-        "--disable-auto-launch",
-    ]
+    command = [python_exe, "main.py", "--port", str(port), "--disable-auto-launch"]
     if not use_gpu:
         command.append("--cpu")
-    process = subprocess.Popen(
-        command,
-        cwd=comfyui_dir,
-        stdout=log_handle,
-        stderr=subprocess.STDOUT,
+    process, log_path = start_server(
+        command, f"http://127.0.0.1:{port}/system_stats", cwd=comfyui_dir,
+        name="ComfyUI", log_prefix="comfyui_pbr_", timeout=_HEALTH_TIMEOUT_S,
     )
-    log_handle.close()
-
-    start = time.monotonic()
-    while time.monotonic() - start < _HEALTH_TIMEOUT_S:
-        if process.poll() is not None:
-            raise RuntimeError(
-                f"ComfyUI exited early (code {process.returncode}). Log: {log_path}"
-            )
-        try:
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{port}/system_stats", timeout=2
-            ) as response:
-                response.read()
-                return process, port, log_path
-        except (urllib.error.URLError, ConnectionError, OSError):
-            pass
-        time.sleep(0.5)
-    stop_comfyui(process)
-    raise RuntimeError(
-        f"ComfyUI did not become ready within {_HEALTH_TIMEOUT_S:.0f}s. Log: {log_path}"
-    )
-
-
-def stop_comfyui(process: subprocess.Popen) -> None:
-    """Stops the headless ComfyUI session."""
-    if process.poll() is None:
-        process.terminate()
-        try:
-            process.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=15)
+    return process, port, log_path
 
 
 def upload_image(port: int, image_path: str) -> Tuple[str, str]:
@@ -332,5 +283,5 @@ def generate_pbr_maps(
                 }
             )
     finally:
-        stop_comfyui(process)
+        stop_server(process)
     return {"items": items, "server_log": log_path}

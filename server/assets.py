@@ -13,8 +13,9 @@ import os
 import time
 import wave
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 from server import db, paths
@@ -147,6 +148,14 @@ def _cache_name(path: Path) -> str:
     return f"{digest}.webp"
 
 
+def _is_fresh(target: Path, source: Path) -> bool:
+    """True when the cache entry exists and is not older than its source."""
+    try:
+        return target.stat().st_mtime >= source.stat().st_mtime
+    except OSError:
+        return False
+
+
 def thumbnail(path: Path, create: bool = False) -> Optional[str]:
     """WebP thumbnail URL for images; cache-hit only unless create=True.
 
@@ -158,7 +167,7 @@ def thumbnail(path: Path, create: bool = False) -> Optional[str]:
         return None
     name = _cache_name(path)
     target = paths.THUMB_DIR / name
-    if not target.exists():
+    if not _is_fresh(target, path):
         if not create:
             return None
         try:
@@ -166,7 +175,8 @@ def thumbnail(path: Path, create: bool = False) -> Optional[str]:
                 img.thumbnail((480, 480))
                 save = img if img.mode in ("RGB", "RGBA") else img.convert("RGB")
                 save.save(target, "WEBP", quality=80)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+            # SyntaxError: Pillow's answer to some corrupt PNG chunks.
             logger.debug("webui: thumbnail failed for %s: %s", path, exc)
             return None
     return f"/thumbs/{name}"
@@ -179,37 +189,15 @@ def waveform(path: Path, bars: int = 180, width: int = 640, height: int = 120,
         return None
     name = _cache_name(path).replace(".webp", "_wave.png")
     target = paths.THUMB_DIR / name
-    if target.exists():
+    if _is_fresh(target, path):
         return f"/thumbs/{target.name}"
     if not create:
         return None
     try:
-        with wave.open(str(path), "rb") as handle:
-            frames = handle.getnframes()
-            channels = handle.getnchannels() or 1
-            width_sample = handle.getsampwidth()
-            if frames == 0 or width_sample not in (1, 2, 4) or frames > 30_000_000:
-                return None
-            data = handle.readframes(frames)
-        frame_size = max(1, channels * width_sample)
-        frames_per_bar = max(1, (len(data) // frame_size) // bars)
-        step = frames_per_bar * frame_size
-        peaks: List[float] = []
-        for index in range(bars):
-            start = index * step
-            chunk = data[start:start + step]
-            if not chunk:
-                break
-            if width_sample == 1:
-                vals = [abs(b - 128) for b in chunk]
-            elif width_sample == 2:
-                vals = [abs(int.from_bytes(chunk[i:i + 2], "little", signed=True)) for i in range(0, len(chunk) - 1, 2)]
-            else:
-                vals = [abs(int.from_bytes(chunk[i:i + 4], "little", signed=True)) for i in range(0, len(chunk) - 3, 4)]
-            peaks.append((max(vals) or 0) / (128 if width_sample == 1 else 32768 if width_sample == 2 else 2**31))
-        if not peaks:
+        peaks = _wav_peaks(path, bars)
+        if peaks is None:
             return None
-        norm = max(peaks) or 1.0
+        norm = float(peaks.max()) or 1.0
         img = Image.new("RGB", (width, height), (10, 11, 15))
         draw = ImageDraw.Draw(img)
         bar_w = max(2, width // len(peaks))
@@ -222,35 +210,34 @@ def waveform(path: Path, bars: int = 180, width: int = 640, height: int = 120,
                 fill=(245, 165, 36),
             )
         img.save(target, "PNG")
-    except (OSError, wave.Error, ValueError) as exc:
+    except (OSError, EOFError, wave.Error, ValueError) as exc:
         logger.debug("webui: waveform failed for %s: %s", path, exc)
         return None
     return f"/thumbs/{target.name}"
 
 
-def read_range(path: Path, start: int, end: int) -> bytes:
-    """Read [start, end] inclusive — called from a threadpool."""
-    with path.open("rb") as handle:
-        handle.seek(start)
-        return handle.read(end - start + 1)
-
-
-def parse_range(header: str, size: int) -> Optional[Tuple[int, int]]:
-    """'bytes=500-999' / 'bytes=-500' / 'bytes=500-' -> (start, end) or None."""
-    if not header.startswith("bytes="):
+def _wav_peaks(path: Path, bars: int) -> Optional[np.ndarray]:
+    """Absolute peak of each of the `bars` equal slices (8/16/24/32-bit PCM)."""
+    with wave.open(str(path), "rb") as handle:
+        frames = handle.getnframes()
+        channels = handle.getnchannels() or 1
+        sample_width = handle.getsampwidth()
+        if frames == 0 or sample_width not in (1, 2, 3, 4) or frames > 30_000_000:
+            return None
+        data = handle.readframes(frames)
+    raw = np.frombuffer(data, dtype=np.uint8)
+    raw = raw[: len(raw) // (channels * sample_width) * channels * sample_width]
+    if sample_width == 1:
+        samples = raw.astype(np.float32) - 128.0
+    elif sample_width == 3:
+        # Left-align the 3 bytes in an int32: the sign bit lands in place.
+        padded = np.zeros((len(raw) // 3, 4), dtype=np.uint8)
+        padded[:, 1:] = raw.reshape(-1, 3)
+        samples = padded.view("<i4").ravel().astype(np.float32)
+    else:
+        samples = raw.view(f"<i{sample_width}").astype(np.float32)
+    if not len(samples):
         return None
-    span = header[len("bytes="):].split(",")[0].strip()
-    if "-" not in span:
-        return None
-    first, last = span.split("-", 1)
-    try:
-        if first == "":
-            length = int(last)
-            return (max(0, size - length), size - 1) if length else None
-        start = int(first)
-        end = int(last) if last else size - 1
-    except ValueError:
-        return None
-    if start < 0 or start >= size or end < start:
-        return None
-    return (start, min(end, size - 1))
+    per_bar = max(1, len(samples) // channels // bars) * channels
+    samples = np.abs(samples[: per_bar * bars])
+    return np.maximum.reduceat(samples, np.arange(0, len(samples), per_bar))

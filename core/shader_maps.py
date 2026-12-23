@@ -18,9 +18,8 @@ def _generer_perlin_noise_2d(shape: Tuple[int, int], res: Tuple[int, int] = (8, 
     grid_y = np.linspace(0, ry, ny, endpoint=False)
     grid_x = np.linspace(0, rx, nx, endpoint=False)
 
-    np.random.seed(42)
     # Random gradients
-    angles = 2 * np.pi * np.random.rand(ry + 1, rx + 1)
+    angles = 2 * np.pi * np.random.RandomState(42).rand(ry + 1, rx + 1)
     gradients = np.stack((np.cos(angles), np.sin(angles)), axis=-1)
 
     # Cell coordinates

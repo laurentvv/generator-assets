@@ -1676,6 +1676,17 @@
  ],
  [
   [
+   "--no-texture"
+  ],
+  "no_texture",
+  "_StoreTrueAction",
+  "False",
+  null,
+  0,
+  null
+ ],
+ [
+  [
    "--normal-strength"
   ],
   "normal_strength",

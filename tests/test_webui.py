@@ -232,7 +232,9 @@ def test_job_lifecycle_serialized_complete(tmp_state, fake_factory):
     assert job_b["started_at"] >= job_a["ended_at"]  # serialized, one at a time
     assert job_a["progress"] == 1.0  # parsed from "step 4/4"
     assert any("step 4/4" in line for line in jobs.read_log_tail(job_a))
-    assert db.outputs_for_job(job_a["id"])[0]["path"].endswith("made_by_fake.txt")
+    # Both jobs write the same file: it holds the second render, so job B owns it.
+    assert db.outputs_for_job(job_a["id"]) == []
+    assert db.outputs_for_job(job_b["id"])[0]["path"].endswith("made_by_fake.txt")
 
 
 def test_job_light_skips_load_gate(tmp_state, fake_factory, monkeypatch):
@@ -503,3 +505,242 @@ def test_upsert_many_single_roundtrip(tmp_state):
     rows = {row["path"]: row for row in db.search_outputs(limit=10)}
     assert rows["output/a.png"]["size"] == 30
     assert rows["output/b.wav"]["kind"] == "audio"
+
+
+# ------------------------------------------------------ queue robustness --
+
+def _manager(render=lambda name, **ctx: ""):
+    manager = jobs.JobManager(render=render)
+    manager._command_prefix = lambda: [sys.executable]
+    return manager
+
+
+def test_outputs_written_early_in_a_long_job_are_linked(tmp_state, fake_factory):
+    """A file written more than a second before the end belongs to the job."""
+    (fake_factory / "main.py").write_text(
+        "import pathlib, time\n"
+        "pathlib.Path('output/early.txt').write_text('asset')\n"
+        "time.sleep(2.5)\n")
+
+    async def scenario():
+        manager = _manager()
+        await manager.start()
+        job = await manager.enqueue("pixelart", {"prompt": "slow"})
+        await _drain(manager, [job["id"]])
+        return job["id"]
+
+    linked = db.outputs_for_job(_run_scenario(scenario))
+    assert [Path(row["path"]).name for row in linked] == ["early.txt"]
+
+
+def test_rewritten_output_moves_to_the_latest_job(tmp_state):
+    db.upsert_output("output/a.png", "image", 100.0, 10, job_id="old", workflow="pixelart")
+    db.upsert_output("output/b.png", "image", 100.0, 10, job_id="old", workflow="pixelart")
+    db.upsert_many([("output/a.png", "image", 500.0, 10)])
+    db.link_recent_outputs("new", "pixelart", since=400.0)
+    assert [row["path"] for row in db.outputs_for_job("new")] == ["output/a.png"]
+    assert [row["path"] for row in db.outputs_for_job("old")] == ["output/b.png"]
+
+
+def test_cancel_during_the_load_gate_prevents_the_launch(tmp_state, fake_factory):
+    async def scenario():
+        manager = _manager()
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def gate(*_args, **_kwargs):
+            entered.set()
+            await release.wait()
+            return True, "ok"
+
+        manager._load_gate = gate
+        await manager.start()
+        job = await manager.enqueue("generate", {"prompt": "heavy"})
+        await entered.wait()
+        assert manager.snapshot()["current"]["id"] == job["id"]  # the UI is not idle
+        assert await manager.cancel(job["id"])
+        release.set()
+        await _drain(manager, [job["id"]])
+        return job["id"]
+
+    assert db.get_job(_run_scenario(scenario))["status"] == "canceled"
+    assert not (fake_factory / "output" / "made_by_fake.txt").exists()
+
+
+def test_a_render_crash_frees_the_worker_and_kills_the_engine(tmp_state, fake_factory):
+    (fake_factory / "main.py").write_text("import time\nprint('step 1/2', flush=True)\ntime.sleep(60)\n")
+
+    def render(name, **ctx):
+        if name == "partials/log_tail.html":
+            raise RuntimeError("template bug")
+        return ""
+
+    async def scenario():
+        manager = _manager(render)
+        procs = []
+        real_create = asyncio.create_subprocess_exec
+
+        async def spy(*args, **kwargs):
+            procs.append(await real_create(*args, **kwargs))
+            return procs[-1]
+
+        jobs.asyncio.create_subprocess_exec = spy
+        try:
+            await manager.start()
+            job = await manager.enqueue("pixelart", {"prompt": "x"})
+            while db.get_job(job["id"])["status"] in ACTIVE:
+                await asyncio.sleep(0.05)
+            await asyncio.wait_for(procs[0].wait(), timeout=8)
+            assert manager.current_id is None
+            await manager.stop()
+        finally:
+            jobs.asyncio.create_subprocess_exec = real_create
+        return job["id"]
+
+    assert db.get_job(_run_scenario(scenario))["status"] == "error"
+
+
+def test_pending_jobs_resume_in_submission_order(tmp_state):
+    for index in range(3):
+        db.insert_job({"id": f"j{index}", "workflow": "pixelart", "prompt": "", "params": {}, "argv": []})
+    assert [job["id"] for job in db.pending_jobs()] == ["j0", "j1", "j2"]
+
+
+def test_values_starting_with_a_dash_stay_values(tmp_state, fake_factory):
+    async def scenario():
+        manager = _manager()
+        job = await manager.enqueue("generate", {"prompt": "--update-llama", "output": "-draft"})
+        return db.job_argv(job)
+
+    args = construire_parseur().parse_args(_run_scenario(scenario))
+    assert args.prompt_flag == "--update-llama" and args.output == "-draft"
+    assert not args.update_llama
+
+
+# -------------------------------------------------------- pages robustness --
+
+def test_picker_lists_uploads_and_newest_outputs_first(client, monkeypatch):
+    import os
+
+    uploads = paths.ALLOWED_ROOTS[0] / "_webui" / "uploads"
+    uploads.mkdir(parents=True)
+    monkeypatch.setattr(paths, "UPLOAD_DIR", uploads)
+    (uploads / "ref.png").write_bytes(b"x")
+    for index in range(50):
+        file = paths.ALLOWED_ROOTS[0] / f"gen_{index:02d}.png"
+        file.write_bytes(b"x")
+        os.utime(file, (1000 + index, 1000 + index))
+    from server.app import picker_groups
+
+    groups = {group["label"].split()[0]: [item["name"] for item in group["items"]]
+              for group in picker_groups("image")}
+    assert groups["Uploads"] == ["ref.png"]
+    assert groups["Generated"][0] == "gen_49.png" and len(groups["Generated"]) == 40
+    assert "ref.png" not in groups["Generated"]
+
+
+def test_picker_survives_an_apostrophe_in_a_file_name(client):
+    (paths.ALLOWED_ROOTS[0] / "l'epee.png").write_bytes(b"x")
+    text = client.get("/partials/file-picker", params={"field": "input", "kind": "image"}).text
+    assert "path: 'output/l&#39;epee.png'" not in text  # decodes to a broken JS string
+    assert "u0027epee.png" in text
+
+
+def test_unknown_workflow_name_is_escaped(client):
+    payload = "<script>alert(1)</script>"
+    for response in (client.get(f"/w/{payload.replace('/', '%2F')}"),
+                     client.post("/api/jobs", data={"workflow": payload})):
+        assert "<script>" not in response.text
+
+
+def test_file_urls_survive_special_characters(client):
+    from server.app import globals_for_templates
+
+    name = "a&b #1+2 50%.png"
+    (paths.ALLOWED_ROOTS[0] / name).write_bytes(b"data")
+    response = client.get(globals_for_templates()["file_url"](f"output/{name}"))
+    assert response.status_code == 200 and response.content == b"data"
+
+
+def test_file_ranges(client):
+    (paths.ALLOWED_ROOTS[0] / "v.mp4").write_bytes(bytes(range(100)))
+    (paths.ALLOWED_ROOTS[0] / "empty.mp4").write_bytes(b"")
+
+    def get(span, name="v.mp4"):
+        return client.get("/files", params={"p": f"output/{name}"}, headers={"Range": span})
+
+    assert get("bytes=90-").content == bytes(range(90, 100))
+    assert get("bytes=-5").content == bytes(range(95, 100))
+    assert get("bytes=10-19").headers["content-range"] == "bytes 10-19/100"
+    assert get("bytes=500-").status_code == 416
+    assert get("bytes=-5", "empty.mp4").status_code in (200, 416)
+
+
+def test_cross_site_posts_are_refused(client):
+    data = {"workflow": "pixelart", "prompt": "x"}
+    assert client.post("/api/jobs", data=data, headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/jobs", data=data, headers={"Origin": "http://testserver"}).status_code == 200
+
+
+def test_foreign_host_header_is_refused(tmp_state, fake_factory):
+    """DNS rebinding: a foreign name resolving to 127.0.0.1 must not be served."""
+    from server.app import create_app
+
+    with TestClient(create_app(allowed_hosts=["127.0.0.1", "localhost"]), base_url="http://127.0.0.1") as local:
+        assert local.get("/api/jobs").status_code == 200
+        assert local.get("/api/jobs", headers={"Host": "evil.example"}).status_code == 400
+
+
+# ------------------------------------------------------------ media cache --
+
+def test_waveform_follows_a_regenerated_file_of_the_same_size(tmp_state):
+    import os
+    import wave
+
+    import numpy as np
+
+    from server import assets
+
+    paths.THUMB_DIR.mkdir(parents=True, exist_ok=True)
+    path = tmp_state / "output" / "a.wav"
+
+    def write(samples, width=2):
+        with wave.open(str(path), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(width)
+            handle.setframerate(8000)
+            handle.writeframes(samples)
+
+    ramp = (np.linspace(0, 1, 8000) * 20000).astype("<i2")
+    write(ramp.tobytes())
+    first = (paths.THUMB_DIR / Path(assets.waveform(path, create=True)).name).read_bytes()
+    write(ramp[::-1].tobytes())
+    later = path.stat().st_mtime + 5
+    os.utime(path, (later, later))
+    assert assets.waveform(path) is None  # stale entry is not served
+    second = (paths.THUMB_DIR / Path(assets.waveform(path, create=True)).name).read_bytes()
+    assert first != second
+    write(bytes(3 * 4000), width=3)
+    assert assets.waveform(path, create=True)  # 24-bit masters have a waveform too
+
+
+def test_broken_image_never_breaks_the_indexer(tmp_state, monkeypatch):
+    from PIL import Image
+
+    from server import assets
+
+    paths.THUMB_DIR.mkdir(parents=True, exist_ok=True)
+    path = tmp_state / "output" / "bomb.png"
+    Image.new("RGB", (64, 64)).save(path)
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 10)
+    assert assets.thumbnail(path, create=True) is None
+
+
+def test_every_mapped_model_is_checked_on_disk(tmp_state, monkeypatch):
+    from core import config
+    from server import models
+
+    model = tmp_state / "ace.gguf"
+    model.write_bytes(b"m")
+    monkeypatch.setattr(config, "DEFAULT_ACE_MUSIC_GGUF", str(model))
+    row = next(r for r in models.workflow_dependencies() if r["workflow"] == "musique_ace_music")
+    assert "'present': False" not in str(row) and "False" not in str(row)

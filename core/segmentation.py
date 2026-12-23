@@ -10,32 +10,14 @@ import numpy as np
 from PIL import Image
 
 from core.config import DEFAULT_RMBG_MODEL, resoudre_modele_onnx
-
-_SESSION_CACHE = {}
-
-
-def _get_onnx_session(model_path: str):
-    """Retrieves or creates a cached ONNX Runtime session."""
-    global _SESSION_CACHE
-    if model_path not in _SESSION_CACHE:
-        import onnxruntime as ort
-        # Use the available providers (DirectML / CPU)
-        available = ort.get_available_providers()
-        preferred_providers = []
-        if "DmlExecutionProvider" in available:
-            preferred_providers.append("DmlExecutionProvider")
-        if "CPUExecutionProvider" in available:
-            preferred_providers.append("CPUExecutionProvider")
-
-        session = ort.InferenceSession(model_path, providers=preferred_providers or available)
-        _SESSION_CACHE[model_path] = session
-    return _SESSION_CACHE[model_path]
+from core.onnx_runtime import get_onnx_session
 
 
 def detourer_ia(
     image: Image.Image,
     model_path: Optional[str] = None,
-    threshold: float = 0.5
+    threshold: float = 0.5,
+    strict: bool = False,
 ) -> Image.Image:
     """
     Cuts out an image with a segmentation neural network (RMBG-1.4 / BiRefNet).
@@ -45,17 +27,21 @@ def detourer_ia(
         image: Source PIL image (RGB or RGBA)
         model_path: Path to the ONNX model (or None for the default path)
         threshold: Mask cutoff threshold (if needed)
+        strict: raise when the model is missing or fails, instead of returning
+            the image uncut (callers with their own fallback need to know)
 
     Returns:
         PIL image in RGBA mode with the alpha channel cut out
     """
     chemin = resoudre_modele_onnx(model_path, DEFAULT_RMBG_MODEL)
     if not chemin or not os.path.exists(chemin):
+        if strict:
+            raise FileNotFoundError(f"ONNX cutout model not found: {chemin}")
         print(f"⚠️ [Segmentation] ONNX model not found ({chemin}).")
         return image.convert("RGBA")
 
     try:
-        session = _get_onnx_session(chemin)
+        session = get_onnx_session(chemin)
         img_rgb = image.convert("RGB")
         w_orig, h_orig = img_rgb.size
 
@@ -91,5 +77,7 @@ def detourer_ia(
         return result
 
     except Exception as e:
+        if strict:
+            raise
         print(f"❌ [Segmentation] AI cutout error: {e}")
         return image.convert("RGBA")

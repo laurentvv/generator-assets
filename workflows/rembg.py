@@ -41,7 +41,7 @@ class RembgWorkflow(BaseWorkflow):
         img_src = Image.open(image_entree)
 
         # Segmentation inference
-        img_transparente = detourer_ia(img_src, model_path=model_path)
+        img_transparente = detourer_ia(img_src, model_path=model_path, strict=True)
 
         # Framing
         if recadrer:
