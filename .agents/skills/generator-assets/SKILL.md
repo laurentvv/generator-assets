@@ -166,7 +166,7 @@ work.
 | Surgical time-span repainting (`ACE-Step 1.5` bit-exact MIT or `SA3 Medium` fast Vulkan) | `audio_repaint` | `-w audio_repaint --audio track.wav -p "cello break" --repaint-start 4 --repaint-end 9` |
 | Beat/tempo analysis of a music file + beat-aligned cut plan (numpy rms engine, no PyTorch — review beats.json: half/double-tempo risk) | `beat_sync` | `-w beat_sync -i music.mp3 --bpm 120 --beats-per-cycle 2` |
 | Vocal removal / stem separation (`htdemucs`, `mel_roformer`, `bs_roformer`, optional `--apollo`, or `sam`) | `retrait_voix` | `-w retrait_voix -i track.wav --sep-engine mel_roformer --apollo` |
-| Expressive FR voice-over (qwen3-tts/VoxCPM2/Fish/Drama 3 cloning, kitten2 zero-shot; `--voix-ref` or `--ref-lib`) | `voix_off` | `-w voix_off "Bonjour"` `--voix-ref voice.wav` |
+| Expressive FR voice-over (qwen3-tts/VoxCPM2/Fish/Drama 3 cloning, kitten2/phonon zero-shot; `--voix-ref` or `--ref-lib`) | `voix_off` | `-w voix_off "Bonjour"` `--voix-ref voice.wav` |
 | EN character voice (Kokoro preset or Qwen3 VoiceDesign + pitch/whisper/hollow) | `voix_perso` | `-w voix_perso "..." --kokoro-voice am_onyx` |
 | Fast local voice synthesis, faster than real time (LFM3-Audio-2B, llama.cpp Vulkan, FR default) | `lfm3_tts` | `-w lfm3_tts "Bienvenue, voyageur." --tts-langue fr --tts-voix female` |
 | IndexTTS2.5 zero-shot voice cloning (audio.cpp Vulkan, EN narration validated; mandatory `--indextts-reference`, loudness auto-normalized) | `indextts25_tts` | `-w indextts25_tts "The night factory hums." --indextts-reference ref.wav --indextts-seed 42` |

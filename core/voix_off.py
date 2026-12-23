@@ -16,6 +16,9 @@ GGUF engines (monolithic q8_0 packages in C:\\Modeles_LLM):
             on CPU), 44.1 kHz output
 - kitten2 : KittenTTS2 (Apache-2.0) — zero-shot ONLY (the loader exposes a
             clon task but it is untested here), 24 kHz output, model on D:
+- phonon  : Gradium Phonon 40M (CC-BY-NC-4.0) — zero-shot ONLY (per-language
+            pack folder, default voice beside the GGUF), 24 kHz output,
+            USER VALIDATED 2026-12-23 on the fr + en default voices
 
 Built-in pipeline: reference conversion/resampling, level control
 (minimum -26 dB mean, otherwise normalization -18 LUFS / -1.5 dBTP),
@@ -69,6 +72,15 @@ MODELE_KITTEN2 = os.getenv(
     "KITTEN2_MODEL",
     chercher_fichier_modele(os.path.join("KittenTTS2-GGUF", "kitten-tts2-20261021-q8_0.gguf")),
 )
+# Gradium Phonon = a per-language PACK FOLDER (q8_0 GGUF + default-voice.safetensors
+# side by side), not a single file — the resolved path IS a directory, passed
+# as-is to audio.cpp --model. USER VALIDATED 2026-12-23 (zero-shot fr+en); keep
+# the pack on the C: NVMe: stager_vers_nvme_temporaire budgets with
+# os.path.getsize (file-only) and would fail on a D: folder.
+MODELE_PHONON = os.getenv(
+    "PHONON_MODEL",
+    chercher_fichier_modele(os.path.join("Gradium-Phonon-GGUF", "40m-fr")),
+)
 
 MOTEURS: Dict[str, Dict[str, Any]] = {
     "qwen3": {
@@ -110,6 +122,14 @@ MOTEURS: Dict[str, Dict[str, Any]] = {
         "transcript_obligatoire": False,
         "langue": None,                # no --language flag exercised; FR and EN validated auto
         "licence": "Apache-2.0",
+    },
+    "phonon": {
+        "famille": "gradium_phonon",
+        "modele": MODELE_PHONON,       # pack folder (gguf + voice safetensors)
+        "ref_obligatoire": False,
+        "transcript_obligatoire": False,
+        "langue": None,                # the 40m-fr pack is language-specific; no flag
+        "licence": "CC-BY-NC-4.0 (Gradium; non-commercial OK — nothing monetized)",
     },
 }
 
@@ -251,11 +271,12 @@ def generer_voix_off(
 
     ref_effective = preparer_reference(wav_ref, dossier_travail) if wav_ref else None
 
-    if ref_effective and conf["famille"] == "kitten_tts2":
-        # The kitten_tts2 loader exposes a clon task but it was never exercised
-        # here (user validation 2026-10-22 covers zero-shot FR/EN only).
+    if ref_effective and conf["famille"] in ("kitten_tts2", "gradium_phonon"):
+        # kitten_tts2 exposes a clon task, and gradium_phonon clones via
+        # speaker_wavs latents upstream — neither path was ever exercised here
+        # (validations 2026-10-22 / 2026-12-23 cover zero-shot only).
         raise ValueError(
-            "kitten2: voice cloning is not validated yet — drop --voix-ref "
+            f"{moteur}: voice cloning is not validated yet — drop --voix-ref "
             "(zero-shot) or pick another engine."
         )
 
