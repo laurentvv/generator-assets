@@ -18,12 +18,6 @@ Pipeline USER VALIDATED 2026-10-28 — MEMORY_BANK §1.49.
 
 import base64
 import json
-import os
-import socket
-import subprocess
-import tempfile
-import time
-import urllib.error
 import urllib.request
 from typing import Any, Dict, List
 
@@ -32,85 +26,12 @@ from core.config import (
     DEFAULT_MINICPM_OCR_MODEL,
     DEFAULT_MINICPM_OCR_MMPROJ,
 )
+from core.local_server import image_mime, start_llama_server, stop_server
 
 CONSIGNE_DEFAUT = "Transcribe all text in this image exactly, preserving layout."
 _DELAI_SANTE_S = 90.0
 _DELAI_PAGE_S = 240.0
 _EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
-
-
-def _port_libre() -> int:
-    """Returns a free localhost port for the OCR server."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
-def _demarrer_serveur(
-    llama_server: str,
-    modele: str,
-    mmproj: str,
-    ngl: int,
-) -> tuple[subprocess.Popen, int, str]:
-    """Starts llama-server with the OCR model; waits for /health.
-
-    Returns (process, port, log_path). The caller MUST stop the process
-    (see _arreter_serveur). Raises RuntimeError with the log tail if the
-    server dies or never becomes healthy.
-    """
-    for chemin, role in ((llama_server, "llama-server"), (modele, "model"), (mmproj, "mmproj")):
-        if not os.path.exists(chemin):
-            raise FileNotFoundError(f"{role} not found: {chemin}")
-
-    port = _port_libre()
-    desc_log = tempfile.NamedTemporaryFile(
-        prefix="ocr_server_", suffix=".log", delete=False, mode="w"
-    )
-    journal = desc_log.name
-    processus = subprocess.Popen(
-        [
-            llama_server,
-            "-m", modele,
-            "--mmproj", mmproj,
-            "--host", "127.0.0.1",
-            "--port", str(port),
-            "-ngl", str(ngl),
-        ],
-        stdout=desc_log,
-        stderr=subprocess.STDOUT,
-    )
-    desc_log.close()
-
-    debut = time.monotonic()
-    while time.monotonic() - debut < _DELAI_SANTE_S:
-        if processus.poll() is not None:
-            raise RuntimeError(
-                f"llama-server exited early (code {processus.returncode}). Log: {journal}"
-            )
-        try:
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{port}/health", timeout=2
-            ) as reponse:
-                if json.loads(reponse.read()).get("status") == "ok":
-                    return processus, port, journal
-        except (urllib.error.URLError, ConnectionError, OSError):
-            pass
-        time.sleep(0.5)
-    _arreter_serveur(processus)
-    raise RuntimeError(
-        f"llama-server did not become healthy within {_DELAI_SANTE_S:.0f}s. Log: {journal}"
-    )
-
-
-def _arreter_serveur(processus: subprocess.Popen) -> None:
-    """Stops the OCR server and releases the VRAM."""
-    if processus.poll() is None:
-        processus.terminate()
-        try:
-            processus.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            processus.kill()
-            processus.wait(timeout=10)
 
 
 def _transcrire_page(
@@ -126,7 +47,7 @@ def _transcrire_page(
                 "content": [
                     {
                         "type": "image_url",
-                        "image_url": {"url": f"data:image/png;base64,{donnees}"},
+                        "image_url": {"url": f"data:{image_mime(image)};base64,{donnees}"},
                     },
                     {"type": "text", "text": consigne},
                 ],
@@ -175,11 +96,13 @@ def executer_ocr(
     """
     if not images:
         raise ValueError("No image to OCR.")
-    processus, port, journal = _demarrer_serveur(llama_server, modele, mmproj, ngl)
+    processus, port, journal = start_llama_server(
+        llama_server, modele, mmproj, ngl=ngl, log_prefix="ocr_server_", timeout=_DELAI_SANTE_S,
+    )
     try:
         pages = [
             _transcrire_page(image, consigne, port, _DELAI_PAGE_S) for image in images
         ]
     finally:
-        _arreter_serveur(processus)
+        stop_server(processus)
     return {"pages": pages, "journal_serveur": journal}

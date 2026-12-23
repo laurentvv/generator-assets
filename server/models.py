@@ -56,6 +56,7 @@ MODEL_CONSTANTS = [
     ("Music & Audio — audio.cpp", "DEFAULT_MUSIC3_DIR", "MiniMax Music3 GGUF folder"),
     ("", "DEFAULT_MUSIC3_LM", "Music3 language model"),
     ("", "DEFAULT_ACESTEP15_DIR", "ACE-Step 1.5 GGUF folder"),
+    ("", "DEFAULT_ACE_MUSIC_GGUF", "ACE-Music V1 Flash GGUF"),
     ("", "DEFAULT_SA3_MEDIUM_MODEL", "Stable Audio 3 Medium GGUF (inpaint/SFX)"),
     ("", "DEFAULT_MEL_ROFORMER_MODEL", "Mel-Band-RoFormer vocal separator GGUF"),
     ("", "DEFAULT_BS_ROFORMER_MODEL", "BS-RoFormer vocal separator GGUF"),
@@ -170,7 +171,7 @@ def workflow_dependencies() -> List[Dict[str, Any]]:
     """Workflow -> model constants presence, for the dependency strip."""
     catalog_names = _catalog_names()
     presence: Dict[str, bool] = {}
-    for _, constant, _ in MODEL_CONSTANTS:
+    for constant in {name for names in WORKFLOW_MODEL_MAP.values() for name in names}:
         path = _path_of(constant)
         presence[constant] = bool(path and path.exists())
     rows = []
@@ -178,7 +179,7 @@ def workflow_dependencies() -> List[Dict[str, Any]]:
         rows.append({
             "workflow": workflow,
             "in_ui": workflow in catalog_names,
-            "models": [{"constant": constant, "present": presence.get(constant, False)} for constant in constants],
+            "models": [{"constant": constant, "present": presence[constant]} for constant in constants],
         })
     rows.sort(key=lambda row: (not row["in_ui"], row["workflow"]))
     return rows

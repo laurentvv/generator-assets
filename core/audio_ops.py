@@ -278,6 +278,11 @@ def synthetiser_voix_emotionnelle(
 # 3. Multilayer Procedural Ambience Synthesis (Seamless Loop)
 # ==============================================================================
 
+def _retarder(canal: np.ndarray, n: int) -> np.ndarray:
+    """Delays a channel by n samples (np.roll would wrap its end onto its start)."""
+    return np.concatenate([np.zeros(n, dtype=canal.dtype), canal[:-n]]) if n else canal
+
+
 def synthetiser_ambiance(
     ambience_type: str = "dungeon",
     duree: float = 8.0,
@@ -293,8 +298,12 @@ def synthetiser_ambiance(
     - 'space' / 'void': cosmic binaural drones, stretched stellar textures.
     - 'campfire' / 'tavern': warm wood-fire crackle and ember purring.
     """
-    n_samples = int(sr * duree)
-    t = np.linspace(0, duree, n_samples, endpoint=False)
+    n_boucle = int(sr * duree)
+    fade_len = min(int(0.5 * sr), n_boucle // 2)
+    # Extra tail, folded back onto the head by the final crossfade.
+    n_samples = n_boucle + fade_len
+    duree = n_samples / sr
+    t = np.arange(n_samples) / sr
     ambience_type = ambience_type.lower()
 
     canal_g = np.zeros(n_samples, dtype=np.float32)
@@ -307,7 +316,7 @@ def synthetiser_ambiance(
         bruit_cave = signal.sosfilt(sos_cave, bruit)
 
         canal_g = drone + bruit_cave * 0.6
-        canal_d = drone * 0.95 + np.roll(bruit_cave, int(0.03 * sr)) * 0.6
+        canal_d = drone * 0.95 + _retarder(bruit_cave, int(0.03 * sr)) * 0.6
 
         nb_gouttes = max(int(duree * 1.5), 3)
         for i in range(nb_gouttes):
@@ -343,7 +352,7 @@ def synthetiser_ambiance(
         r_air = signal.sosfilt(sos_air, bruit_air)
 
         canal_g = r_low + r_air * 0.5
-        canal_d = r_low * 0.9 + np.roll(r_air, int(0.02 * sr)) * 0.5
+        canal_d = r_low * 0.9 + _retarder(r_air, int(0.02 * sr)) * 0.5
 
     elif any(k in ambience_type for k in ["space", "void", "cosmic", "abyss"]):
         drone_g = np.sin(2 * np.pi * 60.0 * t) * 0.4 + np.sin(2 * np.pi * 120.0 * t) * 0.2
@@ -365,22 +374,14 @@ def synthetiser_ambiance(
             crackle[idx:idx + 50] += np.random.uniform(-0.8, 0.8, 50) * np.hanning(50)
 
         canal_g = fire_hum + crackle * 0.7
-        canal_d = fire_hum + np.roll(crackle, 100) * 0.7
+        canal_d = fire_hum + _retarder(crackle, 100) * 0.7
 
-    fade_len = int(0.5 * sr)
-    fade_in = np.linspace(0.0, 1.0, fade_len)
-    fade_out = np.linspace(1.0, 0.0, fade_len)
-
-    canal_g_loop = canal_g.copy()
-    canal_d_loop = canal_d.copy()
-
-    canal_g_loop[:fade_len] = canal_g[:fade_len] * fade_in + canal_g[-fade_len:] * fade_out
-    canal_g_loop[-fade_len:] = canal_g_loop[:fade_len]
-
-    canal_d_loop[:fade_len] = canal_d[:fade_len] * fade_in + canal_d[-fade_len:] * fade_out
-    canal_d_loop[-fade_len:] = canal_d_loop[:fade_len]
-
-    stereo = np.stack([canal_g_loop, canal_d_loop], axis=-1)
+    # The loop starts on the audio that follows its last sample, then fades into
+    # its own head: neither the wrap nor the end of the crossfade can click.
+    brut = np.stack([canal_g, canal_d], axis=-1)
+    stereo = brut[:n_boucle].copy()
+    entree = np.linspace(0.0, 1.0, fade_len)[:, None]
+    stereo[:fade_len] = brut[n_boucle:] * (1.0 - entree) + stereo[:fade_len] * entree
 
     max_val = np.max(np.abs(stereo))
     if max_val > 0:

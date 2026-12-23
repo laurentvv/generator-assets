@@ -34,7 +34,7 @@
                 <span class="font-mono text-[11px] text-ink-faint">{{ item.get('installee') or item.get('installed') }} → {{ item.get('nouvelle') or item.get('new') or item.get('derniere_vue') or '?' }}</span>
               {% endif %}
               {% if item.get('note') or item.get('notes') %}
-                <a class="btn ml-auto text-[10.5px]" href="/files?p=output/veille/{{ item.get('note') or item.get('notes') }}" target="_blank">Detailed note ↗</a>
+                <a class="btn ml-auto text-[10.5px]" href="{{ file_url('output/veille/' ~ (item.get('note') or item.get('notes'))) }}" target="_blank">Detailed note ↗</a>
               {% endif %}
             </div>
             <details class="mt-1.5">

@@ -187,4 +187,8 @@ in `output/_webui/` (SQLite + logs + uploads, git-ignored). The engines are stil
 invoked exactly through the frozen CLI subprocess contract — the UI adds zero PyTorch,
 zero cloud.
 
+The console has no login: it refuses POST requests coming from another site and, when
+bound to loopback (default), any foreign `Host` header. Setting `WEBUI_HOST` to another
+address exposes it to the whole network.
+
 ---

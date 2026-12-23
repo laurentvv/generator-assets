@@ -18,12 +18,13 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import psutil
 
 from server import argv as argv_mod
 from server import db, introspection, paths
+from server.load_gate import run_load_gate
 from server.events import hub
 
 logger = logging.getLogger(__name__)
@@ -71,12 +72,11 @@ class JobManager:
             self._publish_queue()
 
     async def stop(self) -> None:
-        if self._worker:
-            self._worker.cancel()
-            self._worker = None
-        proc = self._procs.get(self.current_id or "")
-        if proc is not None and proc.returncode is None:
-            await self._kill_tree(proc.pid)
+        worker, self._worker = self._worker, None
+        if worker:
+            worker.cancel()
+            # _run_job kills the engine of the interrupted job on its way out.
+            await asyncio.gather(worker, return_exceptions=True)
 
     # ------------------------------------------------------------ public API
 
@@ -86,7 +86,7 @@ class JobManager:
             raise argv_mod.ArgvError(f"unknown workflow: {workflow}")
         flags_argv, prompt = argv_mod.build_argv(workflow, params)
         job_id = uuid.uuid4().hex[:10]
-        full_argv = ["-w", workflow] + ([prompt] if prompt else []) + flags_argv
+        full_argv = ["-w", workflow, *argv_mod.prompt_argv(prompt), *flags_argv]
         db.insert_job({
             "id": job_id, "workflow": workflow, "prompt": prompt,
             "params": params, "argv": full_argv, "heavy": entry["heavy"],
@@ -144,50 +144,84 @@ class JobManager:
                 self.queue.task_done()
 
     async def _run_job(self, job_id: str) -> None:
+        """Own one job end to end: whatever happens, no engine is left behind."""
         job = db.get_job(job_id)
         if not job or job["status"] != "pending":
             return  # canceled while queued
+        self._cancel_requested.discard(job_id)
+        self.current_id = job_id
+        try:
+            await self._execute(job)
+        finally:
+            proc = self._procs.pop(job_id, None)
+            if proc is not None and proc.returncode is None:
+                await self._kill_tree(proc.pid)
+                await proc.wait()
+            self._cancel_requested.discard(job_id)
+            self.current_id = None
 
+    async def _execute(self, job: Dict[str, Any]) -> None:
+        job_id = job["id"]
+        started_at = time.time()
         log_path = paths.LOG_DIR / f"{job_id}.log"
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        db.set_job_status(job_id, "running", started_at=time.time(), progress=0,
+        db.set_job_status(job_id, "running", started_at=started_at, progress=0,
                           log_path=str(log_path), error=None)
+        self._emit_state(job_id, notify_kind=None)
+        self._publish_queue()
 
         if job["heavy"]:
-            allowed, gate_output = await self._load_gate()
+            # Registered like an engine so that a cancel interrupts the gate too.
+            allowed, gate_output = await self._load_gate(
+                on_spawn=lambda gate: self._procs.__setitem__(job_id, gate))
+            self._procs.pop(job_id, None)
             with log_path.open("a", encoding="utf-8") as handle:
                 handle.write(gate_output if gate_output.endswith("\n") else gate_output + "\n")
+            if job_id in self._cancel_requested:
+                self._finish(job_id, "canceled")
+                return
             if not allowed:
-                db.set_job_status(
-                    job_id, "blocked_load", ended_at=time.time(),
-                    error="System load too high (check_charge_systeme exit 1) — retry when the machine is free.",
-                )
-                self._emit_state(job_id, notify_kind="error")
-                self._publish_queue()
+                self._finish(job_id, "blocked_load",
+                             error="System load too high (check_charge_systeme exit 1) — retry when the machine is free.")
                 return
 
         cmd = self._command_prefix() + ["main.py", *db.job_argv(job)]
         logger.info("webui: job %s launching: %s", job_id, " ".join(cmd[2:]))
         with log_path.open("a", encoding="utf-8") as handle:
             handle.write(f"\n$ {' '.join(cmd)}\n")
-
-        self.current_id = job_id
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd, cwd=str(paths.REPO_ROOT),
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
             )
         except OSError as exc:
-            db.set_job_status(job_id, "error", ended_at=time.time(), error=f"spawn failed: {exc}")
-            self.current_id = None
-            self._emit_state(job_id, notify_kind="error")
-            self._publish_queue()
+            self._finish(job_id, "error", error=f"spawn failed: {exc}")
             return
-
         self._procs[job_id] = proc
-        self._emit_state(job_id, notify_kind=None)
-        self._publish_queue()
+        if job_id in self._cancel_requested:  # canceled while spawning
+            await self._kill_tree(proc.pid)
 
+        progress = await self._stream_output(job_id, proc, log_path)
+        exit_code = await proc.wait()
+
+        # Attribute freshly written files to this job (indexer keeps kind/mtime).
+        try:
+            from server import assets  # late import: assets imports db too
+            await assets.refresh(force=True)  # bypass the 30 s throttle: files are seconds old
+            db.link_recent_outputs(job_id, job["workflow"], started_at)
+        except Exception:  # noqa: BLE001 — indexing failure must not mask the job result
+            logger.exception("webui: output indexing failed for job %s", job_id)
+
+        if job_id in self._cancel_requested:
+            self._finish(job_id, "canceled", exit_code=exit_code, progress=progress)
+        elif exit_code == 0:
+            self._finish(job_id, "complete", exit_code=exit_code, progress=1.0)
+        else:
+            self._finish(job_id, "error", exit_code=exit_code, progress=progress,
+                         error=f"exit code {exit_code} — last log lines below")
+
+    async def _stream_output(self, job_id: str, proc: asyncio.subprocess.Process, log_path: Path) -> float:
+        """Copy the engine output to the log and the UI; return the last progress."""
         tail: List[str] = []
         progress = 0.0
         last_emit = 0.0
@@ -228,32 +262,14 @@ class JobManager:
                     hub().publish("job_progress", self.render("partials/progress.html", job=db.get_job(job_id), progress=progress))
                 if not chunk:
                     break
+        return progress
 
-        exit_code = await proc.wait()
-        self._procs.pop(job_id, None)
+    def _finish(self, job_id: str, status: str, **fields: Any) -> None:
+        """Record a terminal status and tell every tab the worker is free."""
+        db.set_job_status(job_id, status, ended_at=time.time(), **fields)
         self.current_id = None
-
-        canceled = job_id in self._cancel_requested
-        self._cancel_requested.discard(job_id)
-
-        # Attribute freshly written files to this job (indexer keeps kind/mtime).
-        try:
-            from server import assets  # late import: assets imports db too
-            await assets.refresh(force=True)  # bypass the 30 s throttle: files are seconds old
-            db.link_recent_outputs(job_id, job["workflow"], job["started_at"] or time.time())
-        except Exception:  # noqa: BLE001 — indexing failure must not mask the job result
-            logger.exception("webui: output indexing failed for job %s", job_id)
-
-        if canceled:
-            status, error = "canceled", None
-        elif exit_code == 0:
-            status, error = "complete", None
-        else:
-            status = "error"
-            error = f"exit code {exit_code} — last log lines below"
-        db.set_job_status(job_id, status, ended_at=time.time(), exit_code=exit_code,
-                          error=error, progress=1.0 if status == "complete" else progress)
-        self._emit_state(job_id, notify_kind=None if canceled else ("complete" if status == "complete" else "error"))
+        notify = {"complete": "complete", "canceled": None}.get(status, "error")
+        self._emit_state(job_id, notify_kind=notify)
         self._publish_queue()
 
     # ----------------------------------------------------------- internals
@@ -264,21 +280,8 @@ class JobManager:
             self._cmd_prefix = [uv, "run", "python"] if uv else [sys.executable]
         return list(self._cmd_prefix)
 
-    async def _load_gate(self) -> tuple:
-        """(allowed, output) — blocked only on exit 1 (see module docstring)."""
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                sys.executable, str(paths.SCRIPT_CHECK_CHARGE),
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-            )
-            raw, _ = await asyncio.wait_for(proc.communicate(), timeout=330)
-        except (OSError, asyncio.TimeoutError) as exc:
-            logger.warning("webui: load gate failed to run (%s) — allowing job", exc)
-            return True, f"load gate unavailable: {exc}\n"
-        output = raw.decode("utf-8", errors="replace")
-        if proc.returncode == 1:
-            logger.warning("webui: load gate refused the launch (exit 1)")
-        return proc.returncode != 1, output
+    async def _load_gate(self, on_spawn: Callable[[asyncio.subprocess.Process], None]) -> Tuple[bool, str]:
+        return await run_load_gate(on_spawn)
 
     async def _kill_tree(self, pid: int) -> None:
         def _sync_kill() -> None:

@@ -88,7 +88,7 @@ def register_frames_constant_scale(
         else:
             offset_y = (cell_size - new_h) // 2
 
-        canvas.paste(resized, (offset_x, offset_y), resized)
+        canvas.paste(resized, (offset_x, offset_y))
         registered.append(canvas)
 
     return registered

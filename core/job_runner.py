@@ -68,6 +68,7 @@ def run_job(
     overflow, or a worker that ends without a result line. The process is
     killed in every failure path — no orphan worker survives the call.
     """
+    stdin_text = json.dumps(payload) if payload is not None else ""  # fails here, before any spawn
     proc = subprocess.Popen(
         argv,
         stdin=subprocess.PIPE,
@@ -81,12 +82,28 @@ def run_job(
     )
     stderr_lines: "queue.Queue[str]" = queue.Queue()
     tail: list[str] = []
+    sent: "queue.Queue[str]" = queue.Queue()
 
     def _drain_stderr() -> None:
         for line in proc.stderr:
             stderr_lines.put(line.rstrip("\n"))
 
-    threading.Thread(target=_drain_stderr, daemon=True).start()
+    def _drain_stdout() -> None:
+        for line in proc.stdout:
+            sent.put(line)
+
+    def _send_payload() -> None:
+        try:
+            proc.stdin.write(stdin_text)
+            proc.stdin.close()
+        except (OSError, ValueError):
+            pass  # died before even reading its payload — the read loop reports it
+
+    # One thread per pipe: a worker that talks before reading its payload
+    # would otherwise deadlock against us once an OS pipe buffer is full.
+    readers = [threading.Thread(target=drain, daemon=True) for drain in (_drain_stdout, _drain_stderr)]
+    for thread in (*readers, threading.Thread(target=_send_payload, daemon=True)):
+        thread.start()
 
     def _stderr_tail() -> str:
         return " ".join(tail)[-QUEUE_ERREUR:]
@@ -107,60 +124,54 @@ def run_job(
             code, detail,
         )
 
-    try:
-        proc.stdin.write(json.dumps(payload) if payload is not None else "")
-        proc.stdin.flush()
-        proc.stdin.close()
-    except (OSError, ValueError):
-        pass  # died before even reading its payload — the read loop reports it
-
     started = time.monotonic()
     idle_deadline = started + idle_timeout
     total_deadline = started + total_timeout
-    sent: "queue.Queue[str]" = queue.Queue()
-
-    def _drain_stdout() -> None:
-        for line in proc.stdout:
-            sent.put(line)
-
-    threading.Thread(target=_drain_stdout, daemon=True).start()
-
     result: Any = None
     got_result = False
     sent_bytes = 0
-    while True:
-        now = time.monotonic()
-        if cancel_event is not None and cancel_event.is_set():
-            raise _kill("cancelled by caller")
-        if now >= total_deadline:
-            raise _kill(f"total timeout after {total_timeout:.0f} s")
-        budget = min(idle_deadline - now, total_deadline - now, POLL_SECONDS)
-        try:
-            line = sent.get(timeout=max(0.05, budget))
-        except queue.Empty:
-            if proc.poll() is not None and sent.empty():
-                break  # process exited and stdout is fully drained
+    try:
+        while True:
             now = time.monotonic()
-            if now >= idle_deadline or now >= total_deadline:
-                raise _kill(f"no worker output for {idle_timeout:.0f} s (idle timeout)")
-            continue
-        sent_bytes += len(line.encode("utf-8", errors="replace"))
-        if sent_bytes > max_stdout_bytes:
-            raise _kill(f"stdout exceeded {max_stdout_bytes // 2**20} MiB cap")
-        idle_deadline = time.monotonic() + idle_timeout
-        text = line.strip()
-        if not text:
-            continue
-        try:
-            msg = json.loads(text)
-        except json.JSONDecodeError:
-            continue  # tolerated log noise
-        if isinstance(msg, dict) and "progress" in msg:
-            if on_progress:
-                on_progress(str(msg["progress"])[:QUEUE_ERREUR])
-        elif isinstance(msg, dict) and "result" in msg:
-            result = msg["result"]
-            got_result = True
+            if cancel_event is not None and cancel_event.is_set():
+                raise _kill("cancelled by caller")
+            if now >= total_deadline:
+                raise _kill(f"total timeout after {total_timeout:.0f} s")
+            budget = min(idle_deadline - now, total_deadline - now, POLL_SECONDS)
+            try:
+                line = sent.get(timeout=max(0.05, budget))
+            except queue.Empty:
+                if proc.poll() is not None:
+                    for reader in readers:  # the last lines may still be in the pipe
+                        reader.join(timeout=2)
+                    if sent.empty():
+                        break  # process exited and stdout is fully drained
+                    continue
+                now = time.monotonic()
+                if now >= idle_deadline or now >= total_deadline:
+                    raise _kill(f"no worker output for {idle_timeout:.0f} s (idle timeout)")
+                continue
+            sent_bytes += len(line.encode("utf-8", errors="replace"))
+            if sent_bytes > max_stdout_bytes:
+                raise _kill(f"stdout exceeded {max_stdout_bytes // 2**20} MiB cap")
+            idle_deadline = time.monotonic() + idle_timeout
+            text = line.strip()
+            if not text:
+                continue
+            try:
+                msg = json.loads(text)
+            except json.JSONDecodeError:
+                continue  # tolerated log noise
+            if isinstance(msg, dict) and "progress" in msg:
+                if on_progress:
+                    on_progress(str(msg["progress"])[:QUEUE_ERREUR])
+            elif isinstance(msg, dict) and "result" in msg:
+                result = msg["result"]
+                got_result = True
+    except BaseException:  # includes a failing on_progress and Ctrl+C
+        if proc.poll() is None:
+            proc.kill()
+        raise
 
     code = proc.wait(timeout=30)
     while True:

@@ -24,11 +24,7 @@ load, always shut down before returning (VRAM released, even on error).
 import base64
 import json
 import re
-import socket
 import subprocess
-import tempfile
-import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List
@@ -39,6 +35,7 @@ from core.config import (
     DEFAULT_USVG_MODEL,
     DEFAULT_USVG_MMPROJ,
 )
+from core.local_server import image_mime, start_llama_server, stop_server
 from core.lottie_raster import resolve_resvg
 from core.process import run_engine
 
@@ -46,21 +43,7 @@ SVG_PROMPT = "SVG:"
 _HEALTH_TIMEOUT_S = 90.0
 _REQUEST_TIMEOUT_S = 600.0
 _EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
-_MIME_TYPES = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".webp": "image/webp",
-    ".bmp": "image/bmp",
-}
 _SVG_REGEX = re.compile(r"<svg[\s\S]*?</svg>")
-
-
-def free_port() -> int:
-    """Returns a free localhost port for the vectorizer server."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
 
 
 def start_server(
@@ -72,65 +55,14 @@ def start_server(
 ) -> tuple[subprocess.Popen, int, str]:
     """Starts llama-server with the Unlimited-SVG model; waits for /health.
 
-    Returns (process, port, log_path). The caller MUST stop the process
-    (see stop_server). Raises RuntimeError with the log path if the server
-    dies or never becomes healthy. The 32k context is required: ~1k vision
-    tokens + up to ~16k generated SVG tokens.
+    Returns (process, port, log_path); the caller MUST call stop_server. The
+    32k context is required: ~1k vision tokens + up to ~16k generated SVG
+    tokens.
     """
-    for path, role in ((llama_server, "llama-server"), (model, "model"), (mmproj, "mmproj")):
-        if not Path(path).exists():
-            raise FileNotFoundError(f"{role} not found: {path}")
-
-    port = free_port()
-    log_handle = tempfile.NamedTemporaryFile(
-        prefix="usvg_server_", suffix=".log", delete=False, mode="w"
+    return start_llama_server(
+        llama_server, model, mmproj, ngl=ngl, ctx_size=ctx_size,
+        log_prefix="usvg_server_", timeout=_HEALTH_TIMEOUT_S,
     )
-    log_path = log_handle.name
-    process = subprocess.Popen(
-        [
-            llama_server,
-            "-m", model,
-            "--mmproj", mmproj,
-            "--host", "127.0.0.1",
-            "--port", str(port),
-            "-ngl", str(ngl),
-            "--ctx-size", str(ctx_size),
-        ],
-        stdout=log_handle,
-        stderr=subprocess.STDOUT,
-    )
-    log_handle.close()
-
-    start = time.monotonic()
-    while time.monotonic() - start < _HEALTH_TIMEOUT_S:
-        if process.poll() is not None:
-            raise RuntimeError(
-                f"llama-server exited early (code {process.returncode}). Log: {log_path}"
-            )
-        try:
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{port}/health", timeout=2
-            ) as response:
-                if json.loads(response.read()).get("status") == "ok":
-                    return process, port, log_path
-        except (urllib.error.URLError, ConnectionError, OSError):
-            pass
-        time.sleep(0.5)
-    stop_server(process)
-    raise RuntimeError(
-        f"llama-server did not become healthy within {_HEALTH_TIMEOUT_S:.0f}s. Log: {log_path}"
-    )
-
-
-def stop_server(process: subprocess.Popen) -> None:
-    """Stops the vectorizer server and releases the VRAM."""
-    if process.poll() is None:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=10)
 
 
 def extract_svg(text: str) -> str:
@@ -170,7 +102,7 @@ def request_svg(
     is True when the generation hit the token budget with well-formed XML.
     """
     image_path = Path(image)
-    mime = _MIME_TYPES.get(image_path.suffix.lower(), "image/png")
+    mime = image_mime(image)
     data = base64.b64encode(image_path.read_bytes()).decode()
     request = {
         "messages": [

@@ -32,8 +32,9 @@ def creer_boucle_temporelle_circulaire(trames: List[Image.Image]) -> List[Image.
     for i in range(n):
         # Phase angle [0, 2*pi]
         theta = (2.0 * math.pi * i) / n
-        # Harmonic looping weight
-        w1 = (1.0 + math.cos(theta)) / 2.0
+        # Harmonic looping weight: each source is silent exactly where it jumps
+        # (frame i at the sequence end, its opposite n/2 frames later)
+        w1 = (1.0 - math.cos(theta)) / 2.0
         w2 = 1.0 - w1
 
         # Blend between the current frame and the frame shifted by n/2
@@ -170,9 +171,9 @@ void fragment() {{
 	vec4 tex1 = texture(albedo_texture, uv1);
 	vec4 tex2 = texture(albedo_texture, uv2);
 
-	// Triangular cross-fade between the 2 phase-shifted samples
+	// Triangular cross-fade: each sample is hidden while its phase resets
 	float weight = abs((t1 - 0.5) * 2.0);
-	vec4 final_color = mix(tex2, tex1, weight) * tint_color;
+	vec4 final_color = mix(tex1, tex2, weight) * tint_color;
 
 	{"COLOR = final_color;" if mode_2d else "ALBEDO = final_color.rgb; ALPHA = final_color.a;"}
 }}

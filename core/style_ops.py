@@ -151,7 +151,7 @@ def assembler_planche_coherence(
     # Reference image on the left
     ref_redim = image_ref.convert("RGBA").resize((taille_cellule - 20, taille_cellule - 20), Image.Resampling.LANCZOS)
     draw.rectangle([10, 38, taille_cellule - 10, 38 + taille_cellule - 20], outline=(220, 160, 40), width=2)
-    planche.paste(ref_redim, (10, 38), ref_redim)
+    planche.alpha_composite(ref_redim, (10, 38))
     draw.text((14, 42), "REFERENCE", fill=(255, 200, 50))
 
     # Consistent variants
@@ -163,7 +163,7 @@ def assembler_planche_coherence(
         var_redim = img_var.convert("RGBA").resize((taille_cellule - 20, taille_cellule - 20), Image.Resampling.LANCZOS)
 
         draw.rectangle([x0, y0, x0 + taille_cellule - 20, y0 + taille_cellule - 20], outline=(80, 120, 180), width=1)
-        planche.paste(var_redim, (x0, y0), var_redim)
+        planche.alpha_composite(var_redim, (x0, y0))
         draw.text((x0 + 6, y0 + 6), label[:20].upper(), fill=(140, 200, 255))
 
     return planche

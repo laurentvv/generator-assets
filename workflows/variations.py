@@ -87,7 +87,8 @@ class VariationsWorkflow(BaseWorkflow):
                 threads=self.config.get("threads"),
                 steps=params.get("steps", 25),
                 guidance=params.get("guidance", 3.5),
-                init_img=input_image if input_image and os.path.exists(input_image) else None,
+                seed=int(params.get("seed", -1)),
+                init_img=input_image,
                 strength=float(params.get("strength", 0.70))
             )
 

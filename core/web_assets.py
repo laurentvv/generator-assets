@@ -15,8 +15,9 @@ import re
 import sqlite3
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 import numpy as np
 
@@ -160,14 +161,19 @@ def _resoudre_chemin_absolu(rel_path: str, library_dir: Optional[str] = None) ->
     return str(cible)
 
 
-def _connecter_ro(db_path: Optional[str] = None) -> sqlite3.Connection:
+@contextmanager
+def _connecter_ro(db_path: Optional[str] = None) -> Iterator[sqlite3.Connection]:
+    """Read-only connection, closed on exit (sqlite3's own `with` never closes)."""
     chemin = _resoudre_db_path(db_path)
     if not chemin.is_file():
         raise FileNotFoundError(f"web-assets SQLite DB not found: {chemin}")
     uri = f"{chemin.resolve().as_uri()}?mode=ro"
     con = sqlite3.connect(uri, uri=True, timeout=2.0)
-    con.row_factory = sqlite3.Row
-    return con
+    try:
+        con.row_factory = sqlite3.Row
+        yield con
+    finally:
+        con.close()
 
 
 def est_disponible(db_path: Optional[str] = None) -> bool:

@@ -22,7 +22,7 @@ from core.config import (
     DEFAULT_SEEDVR2_VAE,
     resoudre_upscaler,
 )
-from core.process import run_engine
+from core.process import EngineError, run_engine
 
 
 _VALID_UPSCALE_MODES = ("auto", "esrgan", "seedvr2", "lanczos")
@@ -529,6 +529,29 @@ def upscale_video_seedvr2(
     return output_path
 
 
+def _remettre_audio(source: str, video: str, log_fn=print) -> None:
+    """Copies the source sound onto `video` in place (OpenCV writes silent files).
+
+    A mux failure keeps the silent upscaled video: hours of rendering are worth
+    more than the sound, which can be added back by hand.
+    """
+    base, ext = os.path.splitext(video)
+    codec = {".webm": "libopus", ".avi": "libmp3lame"}.get(ext.lower(), "aac")
+    temporaire = f"{base}_mux{ext}"
+    try:
+        run_engine(
+            [DEFAULT_FFMPEG, "-y", "-v", "error", "-i", video, "-i", source,
+             "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", codec, "-b:a", "192k", temporaire],
+            check=True, timeout=1800, etiquette="ffmpeg upscale audio",
+        )
+        os.replace(temporaire, video)
+    except (EngineError, OSError) as e:
+        log_fn(f"⚠️ The source sound could not be added back, silent video kept: {e}")
+    finally:
+        if os.path.exists(temporaire):
+            os.remove(temporaire)
+
+
 def upscale_video(
     video_input_path: str,
     output_path: str,
@@ -628,6 +651,9 @@ def upscale_video(
     finally:
         cap.release()
         writer.release()
+
+    if _video_possede_audio(DEFAULT_FFMPEG, video_input_path):
+        _remettre_audio(video_input_path, output_path, log_fn)
 
     log_fn(f"✅ Video upscaled successfully: {output_path} ({largeur_cible}x{hauteur_cible})")
     return output_path

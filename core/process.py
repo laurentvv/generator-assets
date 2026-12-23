@@ -11,7 +11,7 @@ return code and the tail of stderr instead of a mute `CalledProcessError`.
 import logging
 import subprocess
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +26,21 @@ class EngineError(RuntimeError):
         self.commande = commande
         self.code = code
         self.stderr_fin = stderr_fin
+
+
+def _en_texte(sortie: Union[str, bytes, None]) -> str:
+    """TimeoutExpired carries str or bytes depending on the platform."""
+    return sortie.decode("utf-8", errors="replace") if isinstance(sortie, bytes) else sortie or ""
+
+
+def _journaliser(log_path: Optional[str], affichage: str, stdout: str, stderr: str) -> None:
+    """Appends one engine run to `log_path` (no-op without a path)."""
+    if not log_path:
+        return
+    chemin_log = Path(log_path)
+    chemin_log.parent.mkdir(parents=True, exist_ok=True)
+    with open(chemin_log, "a", encoding="utf-8") as f:
+        f.write(f"$ {affichage}\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}\n")
 
 
 def run_engine(
@@ -72,22 +87,14 @@ def run_engine(
             input=entree_stdin,
         )
     except subprocess.TimeoutExpired as e:
-        stderr_fin = e.stderr or ""
-        if isinstance(stderr_fin, bytes):
-            stderr_fin = stderr_fin.decode("utf-8", errors="replace")
+        stderr_fin = _en_texte(e.stderr)
+        _journaliser(log_path, affichage, _en_texte(e.stdout), f"{stderr_fin}\n[timeout after {timeout:.0f} s]")
         raise EngineError(
             f"[{etiquette}] timeout after {timeout:.0f} s: {affichage}",
             commande, -1, stderr_fin[-_QUEUE_ERREUR:],
         ) from e
 
-    if log_path:
-        chemin_log = Path(log_path)
-        chemin_log.parent.mkdir(parents=True, exist_ok=True)
-        with open(chemin_log, "a", encoding="utf-8") as f:
-            f.write(
-                f"$ {affichage}\n--- stdout ---\n{resultat.stdout or ''}"
-                f"\n--- stderr ---\n{resultat.stderr or ''}\n"
-            )
+    _journaliser(log_path, affichage, resultat.stdout or "", resultat.stderr or "")
 
     if check and resultat.returncode != 0:
         stderr_fin = (resultat.stderr or "")[-_QUEUE_ERREUR:]
