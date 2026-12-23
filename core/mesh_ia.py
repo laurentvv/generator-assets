@@ -19,11 +19,22 @@ import time
 from string import Template
 from typing import Any, Dict, List, Optional, Tuple
 
-from core.config import DEFAULT_MODEL_DIR
+from core.config import MODEL_DIRS
 from core.process import EngineError, run_engine
 
 TRELLIS_CLI = os.getenv("TRELLIS_CLI_PATH", r"C:\trellis\trellis-cli.exe")
-TRELLIS_MODELES_DIR = os.getenv("TRELLIS_MODELES_DIR", os.path.join(DEFAULT_MODEL_DIR, "trellis2-gguf"))
+
+
+def _chercher_dossier_modele(nom_dossier: str) -> str:
+    """Directory searched across MODEL_DIRS (first existing hit)."""
+    for d in MODEL_DIRS:
+        p = os.path.join(d, nom_dossier)
+        if os.path.isdir(p):
+            return p
+    return os.path.join(MODEL_DIRS[0], nom_dossier)
+
+
+TRELLIS_MODELES_DIR = os.getenv("TRELLIS_MODELES_DIR", _chercher_dossier_modele("trellis2-gguf"))
 TRELLIS_GGUF_REQUIS = [
     "ss_flow.gguf", "ss_dec.gguf",
     "shape_flow_512.gguf", "shape_flow_1024.gguf", "shape_dec.gguf",
