@@ -3,26 +3,26 @@
   "skills": {
     "agent-mcp": {
       "source": "(authored)",
-      "ref": "2026-12-13",
+      "ref": "2026-12-23",
       "files": {
         "evals/evals.json": "334c3946fffba77b42dc5a1e2bf87d50b708b1448d0497f94eb119fed91d2b02",
         "NOTICE.md": "7127366abc02c090790429139853ad8e615268d0a881f344c718bab8f401c893",
-        "scripts/mcp_agents.py": "72eed6cfd050bb804905593a479e27647c932c2d1b11e99fc63bc40dbb260437",
+        "scripts/mcp_agents.py": "c1b75eac852330cd3031cbeec309df449317a082a920663648d976f7de96fd1c",
         "SKILL.md": "bee4c175c7f5a636e1ff7ec00347cd3fcf0c2b35abce458c99352a6bb9deb246"
       }
     },
     "agent-state": {
       "source": "(authored)",
-      "ref": "2026-12-13",
+      "ref": "2026-12-23",
       "files": {
         "evals/evals.json": "bd4057256d13168df7749fb29a8c809522435f7cf1b4f960f4e381fbcbaf27d3",
-        "scripts/state_agents.py": "efeca190e2e5a6d88acfeba414d62b6fd2751c295e1f580ff93ca354bcca82f6",
-        "SKILL.md": "f909119fd031e7bf9f163bbdd4d842adc7b543fde698b448a0099cddf53adcca"
+        "scripts/state_agents.py": "e4875f548a0f826c125a58f8d6336610e8dd69a1a476ff9a2dd535e517dd55cd",
+        "SKILL.md": "9e7b4828364d6e15a1f8d6cfc6b48833b58916a3b9ccc403efe7cb95c155163b"
       }
     },
     "hf-mem": {
       "source": "huggingface/skills",
-      "ref": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+      "ref": "a36995947892afcd42e27f168c9d9962f54ff273",
       "files": {
         "SKILL.md": "f5e8976964d372b3c1f1fdf879317e6fdc00d04688d7ef2542ba78dd787bcbe1"
       }

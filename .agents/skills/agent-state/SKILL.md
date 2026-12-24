@@ -63,5 +63,7 @@ uv run --no-project .agents/skills/agent-state/scripts/state_agents.py [--repo P
 - The contract is frozen before the first line of code; a scope change means a
   new contract approved by the user, not silent edits.
 - Connections are ephemeral (opened and closed per command): never hold one
-  open, never two writers at once.
+  open. DuckDB holds one writer per file: the CLI waits up to 30 s for a
+  parallel writer's lock (a damaged database fails at once, no retry), and
+  every stored text is a single line - bootstrap prints rows.
 - Output is ASCII and concise on purpose (token budget); details go in commits.

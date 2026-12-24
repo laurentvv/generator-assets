@@ -42,6 +42,7 @@ import json
 import re
 import shutil
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -66,6 +67,11 @@ LOG_TYPES = ("init", "gen", "eval", "fix", "sync", "done", "err")
 STEP_CATEGORIES = ("objective", "milestone")
 ENTRY_BUDGET = 200
 BOOTSTRAP_LOG_LINES = 20
+# DuckDB holds ONE writer per file: parallel agents logging at the same instant
+# wait for the lock instead of losing their entry (9 of 10 concurrent writes
+# were lost before the 2026-12-22 review). A damaged database is never retried.
+LOCK_WAIT_SECONDS = 30.0
+_FATAL_DB_MARKER = "not a valid DuckDB database file"
 
 LOG_ENTRY_RE = re.compile(r"^##\s*\[(\d{4}-\d{2}-\d{2})\]\s*(" + "|".join(LOG_TYPES) + r")\s*\|\s*(.+)$")
 CHECKBOX_RE = re.compile(r"^[-*]\s+\[([ xX])\]\s*(.+)$")
@@ -104,6 +110,13 @@ def local_today() -> date:
 
 def db_path(repo: Path) -> Path:
     return repo / DB_REL
+
+
+def one_line(text: str) -> str:
+    """Every stored text is a single line: bootstrap prints rows, and a newline
+    in a message or a name would forge one ("line1\\nLOG forged" grew a second
+    LOG header in the same report)."""
+    return " ".join(text.split())
 
 
 def normalize_title(line: str) -> str:
@@ -165,6 +178,23 @@ def init_schema(con: duckdb.DuckDBPyConnection) -> None:
     )
 
 
+def _connect(db: Path) -> duckdb.DuckDBPyConnection:
+    """Connect, waiting for a parallel writer to release the file (single-writer
+    database). The OS-side wording of a lock error is localized: everything but
+    the stable damaged-database marker is treated as transient and retried until
+    the budget runs out - the last error then surfaces as DATABASE ERROR."""
+    deadline = time.monotonic() + LOCK_WAIT_SECONDS
+    delay = 0.05
+    while True:
+        try:
+            return duckdb.connect(str(db))
+        except duckdb.IOException as e:
+            if _FATAL_DB_MARKER in str(e) or time.monotonic() >= deadline:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 1.5, 0.5)
+
+
 def open_db(repo: Path) -> duckdb.DuckDBPyConnection:
     """Ephemeral connection: caller keeps it inside a with-block only."""
     if not repo.is_dir():
@@ -172,7 +202,7 @@ def open_db(repo: Path) -> duckdb.DuckDBPyConnection:
         raise InputError(f"FOLDER NOT FOUND: {repo}")
     db = db_path(repo)
     db.parent.mkdir(parents=True, exist_ok=True)
-    con = duckdb.connect(str(db))
+    con = _connect(db)
     init_schema(con)
     return con
 
@@ -525,21 +555,22 @@ def cmd_log(repo: Path, type_: str, message: str) -> int:
               " details go in the commit)")
     with open_db(repo) as con:
         con.execute("INSERT INTO execution_log (log_date, action, message) VALUES (?, ?, ?)",
-                    [local_today().isoformat(), type_, message])
+                    [local_today().isoformat(), type_, one_line(message)])
         total = con.execute("SELECT count(*) FROM execution_log").fetchone()[0]
     print(f"LOGGED ({total} entries)")
     return 0
 
 
 def cmd_feature_add(repo: Path, fid: str, name: str, description: str, deps: str) -> int:
-    dep_list = [d.strip() for d in deps.split(",") if d.strip()] if deps else []
+    dep_list = [one_line(d.strip()) for d in deps.split(",") if d.strip()] if deps else []
     with open_db(repo) as con:
-        if con.execute("SELECT 1 FROM features WHERE id = ?", [fid]).fetchone():
+        if con.execute("SELECT 1 FROM features WHERE id = ?", [one_line(fid)]).fetchone():
             print(f"DUPLICATE ID: {fid} already exists")
             return 1
         con.execute(
             "INSERT INTO features (id, name, description, status, dependencies)"
-            " VALUES (?, ?, ?, 'pending', ?)", [fid, name, description, dep_list])
+            " VALUES (?, ?, ?, 'pending', ?)",
+            [one_line(fid), one_line(name), one_line(description), dep_list])
     print(f"ADDED {fid} (pending)")
     return 0
 
@@ -565,7 +596,7 @@ def cmd_step_add(repo: Path, category: str, description: str) -> int:
         return 1
     with open_db(repo) as con:
         con.execute("INSERT INTO sprint_progress (category, description) VALUES (?, ?)",
-                    [category, description])
+                    [category, one_line(description)])
         sid = con.execute("SELECT max(id) FROM sprint_progress").fetchone()[0]
     print(f"STEP {sid} added ({category})")
     return 0
@@ -591,7 +622,7 @@ def cmd_step_reset(repo: Path) -> int:
 
 def cmd_contract_add(repo: Path, criterion: str) -> int:
     with open_db(repo) as con:
-        con.execute("INSERT INTO contract_criteria (criterion) VALUES (?)", [criterion])
+        con.execute("INSERT INTO contract_criteria (criterion) VALUES (?)", [one_line(criterion)])
         cid = con.execute("SELECT max(id) FROM contract_criteria").fetchone()[0]
     print(f"CRITERION {cid} added")
     return 0
@@ -611,7 +642,7 @@ def cmd_contract_pass(repo: Path, cid: int) -> int:
 def cmd_contract_cmd(repo: Path, command: str) -> int:
     with open_db(repo) as con:
         con.execute("INSERT OR REPLACE INTO contract_meta (key, value)"
-                    " VALUES ('test_command', ?)", [command])
+                    " VALUES ('test_command', ?)", [one_line(command)])
     print(f"TEST COMMAND: {command}")
     return 0
 
