@@ -35,9 +35,17 @@ async def run_load_gate(
         logger.warning("webui: load gate failed to run (%s) — allowing job", reason)
         return True, f"load gate unavailable: {reason}\n"
     finally:
-        if proc is not None and proc.returncode is None:
-            proc.kill()
-            await proc.wait()
+        if proc is not None:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+            # Release the pipe transport inside the live loop — on the Windows
+            # proactor a loop ending right after leaves it to the GC on the
+            # dead loop ('Event loop is closed' noise).
+            transport = getattr(proc, "_transport", None)
+            if transport is not None:
+                transport.close()
+            await asyncio.sleep(0)
     if proc.returncode == 1:
         logger.warning("webui: load gate refused the launch (exit 1)")
     return proc.returncode != 1, raw.decode("utf-8", errors="replace")

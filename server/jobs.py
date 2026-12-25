@@ -157,8 +157,26 @@ class JobManager:
             if proc is not None and proc.returncode is None:
                 await self._kill_tree(proc.pid)
                 await proc.wait()
+            if proc is not None:
+                await self._release_transport(proc)
             self._cancel_requested.discard(job_id)
             self.current_id = None
+
+    @staticmethod
+    async def _release_transport(proc: asyncio.subprocess.Process) -> None:
+        """Release the subprocess pipe transport inside the live loop.
+
+        On the Windows proactor, wait() leaves the stdout pipe transport's
+        close to the next loop cycle; when the loop ends right after (test
+        teardown), the GC closes it on the dead loop and warns 'Event loop
+        is closed'."""
+        transport = getattr(proc, "_transport", None)
+        if transport is not None:
+            try:
+                transport.close()
+            except Exception:  # noqa: BLE001 — already closed / loop shutting down
+                pass
+        await asyncio.sleep(0)
 
     async def _execute(self, job: Dict[str, Any]) -> None:
         job_id = job["id"]
