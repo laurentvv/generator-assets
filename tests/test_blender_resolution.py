@@ -6,13 +6,17 @@ The "Blender 4.0…5.2" enumeration went stale at the 5.2→5.3 upgrade (2026-11
 and silently disabled every Blender workflow — audit P0, 2026-12-25. These tests
 pin the glob-based resolver against that whole class of regression."""
 
+import os
+import shutil
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core import config  # noqa: E402
-from core.blender_ops import trouver_blender  # noqa: E402
+import core.blender_ops as blender_ops  # noqa: E402
 from core.config import blender_candidates  # noqa: E402
 
 
@@ -34,7 +38,10 @@ def test_newest_installed_version_wins(monkeypatch, tmp_path):
     _make_install(tmp_path, ("4.5", "5.1", "5.3"))
     monkeypatch.setattr(config, "BLENDER_INSTALL_ROOTS", (str(tmp_path),))
     monkeypatch.delenv("BLENDER_PATH", raising=False)
-    resolved = trouver_blender()
+    # Neutralize a machine-level `blender` on the PATH: the resolver must pick
+    # the globbed newest version through its own candidates, not the PATH hit.
+    monkeypatch.setattr(blender_ops.shutil, "which", lambda name: None)
+    resolved = blender_ops.trouver_blender()
     assert resolved is not None and "5.3" in resolved
 
 
@@ -52,7 +59,20 @@ def test_mpfb_env_override_wins(monkeypatch, tmp_path):
     assert config.mpfb_data_dir() == str(tmp_path / "custom")
 
 
+def _blender_probably_installed() -> bool:
+    """Machine probe independent of the resolver under test (no circular skip)."""
+    if os.getenv("BLENDER_PATH") or shutil.which("blender"):
+        return True
+    return any(
+        Path(root).glob("Blender */blender.exe") for root in config.BLENDER_INSTALL_ROOTS
+    )
+
+
+@pytest.mark.skipif(
+    not _blender_probably_installed(),
+    reason="no Blender on this machine (set BLENDER_PATH, put `blender` on the PATH, or install under Program Files)",
+)
 def test_real_machine_resolves_installed_blender():
-    """On the production machine, the resolver must find the installed Blender."""
-    resolved = trouver_blender()
+    """On a Blender-equipped machine, the resolver must find the installed binary."""
+    resolved = blender_ops.trouver_blender()
     assert resolved is not None, "no Blender found: env, PATH and install globs all empty"
