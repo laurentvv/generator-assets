@@ -3,11 +3,11 @@
   "skills": {
     "agent-mcp": {
       "source": "(authored)",
-      "ref": "2026-12-23",
+      "ref": "2026-12-25",
       "files": {
         "evals/evals.json": "334c3946fffba77b42dc5a1e2bf87d50b708b1448d0497f94eb119fed91d2b02",
         "NOTICE.md": "7127366abc02c090790429139853ad8e615268d0a881f344c718bab8f401c893",
-        "scripts/mcp_agents.py": "c1b75eac852330cd3031cbeec309df449317a082a920663648d976f7de96fd1c",
+        "scripts/mcp_agents.py": "9a562df8a6d3d1ba3ae7d399049e697997d7d1f820adc130dfb6c6562c7a7872",
         "SKILL.md": "bee4c175c7f5a636e1ff7ec00347cd3fcf0c2b35abce458c99352a6bb9deb246"
       }
     },
