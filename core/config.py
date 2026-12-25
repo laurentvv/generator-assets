@@ -439,10 +439,62 @@ DEFAULT_OUTPUT_DIR = os.getenv("OUTPUT_DIR", "output")
 # backdrop/keyframe-loop source. Local clone with the render_shot.mjs addition
 # (fixed camera + constant weather); env-overridable like the other tool paths.
 DEFAULT_OPEN_WATER_DIR = os.getenv("OPEN_WATER_DIR", r"C:\GIT\open-water")
-DEFAULT_MPFB_DATA_DIR = os.getenv(
-    "MPFB_DATA_DIR",
-    os.path.expandvars(r"%APPDATA%\Blender Foundation\Blender\5.2\mpfb\data\data")
-)
+
+# Blender: per-version install and config folders. Resolve by GLOB instead of a
+# hardcoded enumeration — the "Blender 4.0…5.2" list went stale at the 5.2→5.3
+# upgrade (2026-11-10) and silently disabled every Blender workflow until the
+# 2026-12-25 audit caught it.
+BLENDER_INSTALL_ROOTS = (r"C:\Program Files\Blender Foundation",)
+BLENDER_CONFIG_ROOT = os.path.expandvars(r"%APPDATA%\Blender Foundation\Blender")
+
+
+def version_key(name: str) -> tuple:
+    """(major, minor, …) tuple from a version-bearing folder name ('Blender 5.3' → (5, 3))."""
+    match = re.search(r"(\d+(?:\.\d+)*)", name)
+    return tuple(int(part) for part in match.group(1).split(".")) if match else (0,)
+
+
+def blender_candidates() -> List[str]:
+    """Blender executables, best first: BLENDER_PATH env, PATH ('blender'),
+    then every installed version under the install roots, newest first."""
+    out = [os.getenv("BLENDER_PATH", ""), "blender"]
+    for root in BLENDER_INSTALL_ROOTS:
+        try:
+            exes = sorted(
+                Path(root).glob("Blender */blender.exe"),
+                key=lambda exe: version_key(exe.parent.name),
+                reverse=True,
+            )
+        except OSError:
+            exes = []
+        out.extend(str(exe) for exe in exes)
+    return out
+
+
+def mpfb_data_dir() -> str:
+    """MPFB data dir of the HIGHEST installed Blender version (env override wins).
+
+    The %APPDATA% config tree is per version: a Blender upgrade strands any
+    hardcoded dir, so derive it from what is actually installed. 5.3 stays the
+    offline fallback (fresh machine, no versioned data dir yet)."""
+    env = os.getenv("MPFB_DATA_DIR")
+    if env:
+        return env
+    try:
+        found = sorted(
+            (d for d in Path(BLENDER_CONFIG_ROOT).iterdir()
+             if (d / "mpfb" / "data" / "data").is_dir()),
+            key=lambda d: version_key(d.name),
+            reverse=True,
+        )
+    except OSError:
+        found = []
+    if found:
+        return str(found[0] / "mpfb" / "data" / "data")
+    return os.path.expandvars(r"%APPDATA%\Blender Foundation\Blender\5.3\mpfb\data\data")
+
+
+DEFAULT_MPFB_DATA_DIR = mpfb_data_dir()
 DEFAULT_MPFB_INK_DIR = os.getenv(
     "MPFB_INK_DIR",
     os.path.join(DEFAULT_MPFB_DATA_DIR, "ink_layers")

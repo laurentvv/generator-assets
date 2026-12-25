@@ -31,7 +31,8 @@ at 1024.
 **3D prerequisites**: §1 goes through Blender headless (blocking for
 `mesh3d`/`voxel3d`/`asset_blendkit`, optional for `mesh_ia` — decimation + control contact
 sheet); §2 requires Blender + MPFB2 addon (data dir
-`%APPDATA%\Blender Foundation\Blender\5.2\mpfb\data\data`, override `MPFB_DATA_DIR`);
+derived from the highest installed Blender version
+(`%APPDATA%\Blender Foundation\Blender\<latest>\mpfb\data\data`, override `MPFB_DATA_DIR`);
 `asset_blendkit` requires the BlenderKit addon connected once in the GUI. Godot game-ready
 standards, validation checklist and detailed pitfalls: [`pipeline_3d_blender.md`](pipeline_3d_blender.md).
 

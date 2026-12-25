@@ -12,24 +12,17 @@ import tempfile
 from typing import Optional
 import numpy as np
 from PIL import Image
+from core.config import blender_candidates
 from core.process import run_engine
-
-BLENDER_CANDIDATES = [
-    os.getenv("BLENDER_PATH", ""),
-    "blender",
-    r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 5.1\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 4.3\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 4.2\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 4.1\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 4.0\blender.exe",
-]
 
 
 def trouver_blender() -> Optional[str]:
-    """Finds the Blender executable binary on the system."""
-    for cand in BLENDER_CANDIDATES:
+    """Finds the Blender executable binary on the system (env → PATH → newest installed).
+
+    Candidates come from core.config.blender_candidates(): a glob over the
+    per-version install folders, so a Blender upgrade no longer strands a
+    hardcoded enumeration (the 5.2→5.3 breakage, audit P0 2026-12-25)."""
+    for cand in blender_candidates():
         if not cand:
             continue
         if os.path.exists(cand):
