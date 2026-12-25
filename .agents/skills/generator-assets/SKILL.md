@@ -117,7 +117,7 @@ ship an unseen GLB.
 **3D prerequisites**: these workflows go through **Blender headless** — mandatory for `mesh3d`,
 `voxel3d`, `asset_blendkit` and the whole MakeHuman suite (which additionally requires the MPFB2
 addon); optional for `mesh_ia` (decimation/contact sheet skipped if Blender is absent). Executable
-resolution: `BLENDER_PATH` → PATH → `C:\Program Files\Blender Foundation\Blender 4.0…5.2`; `--check`
+resolution: `BLENDER_PATH` → PATH → newest installed version under `C:\Program Files\Blender Foundation\Blender *\` (glob, follows upgrades — audit 25-12); `--check`
 detects it. Godot game-ready standards (triangle budgets, `SM_`/`MAT_`/`T_` naming, LOD ratios,
 texel density, `-colonly` collision, validation checklist, MPFB/BlendKit pitfalls):
 [`references/pipeline_3d_blender.md`](references/pipeline_3d_blender.md).
