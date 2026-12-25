@@ -40,17 +40,18 @@ import os
 import shutil
 from typing import Any, Dict
 
+from core.config import DEFAULT_MODEL_DIR
 from core.music_ai import resoudre_audiocpp, resoudre_ffmpeg
 from core.process import EngineError, run_engine
 
 # UniverSR GGUF packages (audio-cpp org, 229 MB each — see MEMORY_BANK §1.27).
 MODELE_UNIVERSR_AUDIO = os.getenv(
     "UNIVERSR_AUDIO_MODEL",
-    os.path.join("C:\\Modeles_LLM", "UniverSR-GGUF", "universr-audio-orig.gguf"),
+    os.path.join(DEFAULT_MODEL_DIR, "UniverSR-GGUF", "universr-audio-orig.gguf"),
 )
 MODELE_UNIVERSR_SPEECH = os.getenv(
     "UNIVERSR_SPEECH_MODEL",
-    os.path.join("C:\\Modeles_LLM", "UniverSR-GGUF", "universr-speech-orig.gguf"),
+    os.path.join(DEFAULT_MODEL_DIR, "UniverSR-GGUF", "universr-speech-orig.gguf"),
 )
 
 # Default settings (validated recipe — steps/seed = spec defaults).

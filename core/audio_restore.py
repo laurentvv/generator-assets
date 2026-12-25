@@ -33,14 +33,14 @@ from typing import Any, Dict, List, Optional
 
 import soundfile as sf
 
-from core.config import DEFAULT_APOLLO_MODEL
+from core.config import DEFAULT_APOLLO_MODEL, DEFAULT_MODEL_DIR
 from core.music_ai import normaliser_pic, resoudre_audiocpp, resoudre_ffmpeg
 from core.process import run_engine
 
 # NemotronLabs RE-USE GGUF (audio-cpp org, 38.7 MB — MEMORY_BANK §1.53).
 MODELE_REUSE_NEMOTRONLABS = os.getenv(
     "REUSE_NEMOTRONLABS_MODEL",
-    os.path.join("C:\\Modeles_LLM", "RE-USE-GGUF", "reuse-nemotronlabs-f32.gguf"),
+    os.path.join(DEFAULT_MODEL_DIR, "RE-USE-GGUF", "reuse-nemotronlabs-f32.gguf"),
 )
 # Apollo GGUF (44.1 kHz music/bandwidth restoration, MIT, Wave 1 SOTA 2026-11-14).
 MODELE_APOLLO = os.getenv("APOLLO_MODEL", DEFAULT_APOLLO_MODEL)
