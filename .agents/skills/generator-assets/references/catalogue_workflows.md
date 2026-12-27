@@ -148,7 +148,9 @@ have it listened to before industrializing.** Dark rock music: known instrumenta
 | `upscale` | **AI super-resolution** (`esrgan` alpha preserved, or **Wave 1 VALIDATED** `seedvr2` 3B int8_convrot `-M dgl` for RGBA images & `.mp4`/`.webm` video with audio remux; automatic pre-upscale black/frozen/short video QC gate unless `--skip-qc`) | `-i` (image or video), `--upscale-mode` (`auto`/`esrgan`/`seedvr2`/`lanczos`), `--factor`, `--vsr-temporal-chunk-size` (1 or `4n+1`), `--skip-qc`, `--seed` | `_upscaled_<WxH>.png` or `.mp4` + `.tscn` |
 
 Video performance (RX 6950 XT): `monoplan_ia` ~15 min (65 f, 8 steps) + ~3 min post; ~18 min in
-native 4K. `h3_ref2va` 22 frames ~38 min turbo (~70 min without). LTX ceiling ≈ 81 frames @
+native 4K. `h3_ref2va` 22 frames: the workflow now prints a per-PC estimate calibrated from its own
+`output/run_times.json` ledger (exact-recipe median; landmark when uncalibrated: ~17 min turbo /
+~36 min base since the 2026-11 sd-cli builds, down from the 09-09 ~38/~70 min). LTX ceiling ≈ 81 frames @
 832×480 (beyond: device-lost → reboot before blaming the recipe). YouTube masters: 4K mandatory
 (VP09/AV01), `scripts/conform_youtube_hd.py`, video upscale `scripts/upscale_video_ai.py`. Optional `web-assets` index hooks: `--ref-lib <query>` (strict `NO_AI` exclusion) and `--scan-web-assets` (non-blocking `POST /api/scan`).
 

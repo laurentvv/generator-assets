@@ -38,7 +38,17 @@ for _flux in (sys.stdout, sys.stderr):
         _flux.reconfigure(encoding="utf-8", errors="replace")
 
 # Single PowerShell script: 3 spaced samples + 2 process snapshots (CPU delta)
-# + VRAM capacity (registry, the uint32 AdapterRAM class caps at 4 GiB).
+# + VRAM capacity (registry, the uint32 AdapterRAM class caps at 4 GiB)
+# + shared VRAM (WDDM "GPU memory spill to system RAM" detection, ported from
+#   YUZU Creator Studio gpu.py — h3-creator-studio v3.8.2). SharedUsage comes
+#   from the same localized-safe WMI class as DedicatedUsage; a large value
+#   while dedicated VRAM is near full means a previous/running workload already
+#   overflowed into system RAM and the machine is not clean for a new heavy
+#   generation. Reported as a WARNING only: Vulkan graph-cut staging buffers
+#   (pinned host memory) can legitimately appear as a few hundred MiB of
+#   shared usage (YUZU lesson: subtract the staging buffer before warning, we
+#   use a lenient absolute GiB threshold instead), and the dedicated-VRAM
+#   threshold already blocks the genuinely saturated case.
 #
 # GPU: GPUEngine exposes one counter instance PER PROCESS AND PER ENGINE TYPE
 # (3D, Copy, VideoDecode, VideoEncode, VideoProcessing…). Summing UtilizationPercentage
@@ -56,7 +66,7 @@ $num = 3
 $intervalMs = __INTERVAL_MS__
 for ($i = 0; $i -lt $num; $i++) {
   if ($i -gt 0) { Start-Sleep -Milliseconds $intervalMs }
-  $cpu = $null; $ram = $null; $commit = $null; $commitUsedGb = $null; $commitLimGb = $null; $gpu = $null; $vramDed = $null
+  $cpu = $null; $ram = $null; $commit = $null; $commitUsedGb = $null; $commitLimGb = $null; $gpu = $null; $vramDed = $null; $vramShared = $null
   try { $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Average -Property LoadPercentage).Average } catch {}
   try {
     $os = Get-CimInstance Win32_OperatingSystem
@@ -76,8 +86,9 @@ for ($i = 0; $i -lt $num; $i++) {
   try {
     $adapters = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory
     $vramDed = ($adapters | Measure-Object -Sum -Property DedicatedUsage).Sum
+    $vramShared = ($adapters | Measure-Object -Sum -Property SharedUsage).Sum
   } catch {}
-  "SAMPLE;$cpu;$ram;$gpu;$vramDed;$commit;$commitUsedGb;$commitLimGb"
+  "SAMPLE;$cpu;$ram;$gpu;$vramDed;$vramShared;$commit;$commitUsedGb;$commitLimGb"
 }
 $p1 = Get-CimInstance Win32_Process | Select-Object ProcessId,Name,WorkingSetSize,@{n='t';e={$_.UserModeTime + $_.KernelModeTime}}
 foreach ($p in $p1) { "PROC1;$($p.ProcessId);$($p.Name);$($p.WorkingSetSize);$($p.t)" }
@@ -124,9 +135,9 @@ def _measure(duration_s: float) -> dict:
                 except ValueError:
                     return None  # empty if the counter failed on this sample
 
-            champs = ("cpu", "ram", "gpu", "vram", "commit", "commit_used_gib", "commit_lim_gib")
+            champs = ("cpu", "ram", "gpu", "vram", "vram_shared", "commit", "commit_used_gib", "commit_lim_gib")
             echantillon = {k: None for k in champs}
-            for k, v in zip(champs, morceaux[1:8]):
+            for k, v in zip(champs, morceaux[1:9]):
                 echantillon[k] = _f(v)
             data["samples"].append(echantillon)
         elif ligne.startswith(("PROC1;", "PROC2;")):
@@ -183,6 +194,12 @@ def main() -> int:
         help="Windows Commit Charge threshold %% (default 85)",
     )
     ap.add_argument("--vram-threshold", type=float, default=SEUILS_DEFAUT["vram"], help="VRAM threshold %% (default 80)")
+    ap.add_argument(
+        "--vram-shared-gib",
+        type=float,
+        default=2.0,
+        help="WDDM shared-VRAM spill WARNING threshold in GiB (0 disables; warning only, never blocks)",
+    )
     ap.add_argument("--duration", type=float, default=3.0, help="sampling duration in s (default 3)")
     args = ap.parse_args()
 
@@ -205,6 +222,7 @@ def main() -> int:
         return statistics.mean(vals)
 
     cpu, ram, gpu, vram_octets = _moy("cpu"), _moy("ram"), _moy("gpu", 100.0), _moy("vram")
+    vram_shared = _moy("vram_shared")
     commit = _moy("commit")
     commit_used = _moy("commit_used_gib")
     commit_lim = _moy("commit_lim_gib")
@@ -257,12 +275,27 @@ def main() -> int:
             _afficher("vram")
         else:
             print(f"⚠️  VRAM: {vram_gio:.1f} GiB dedicated (unknown capacity, threshold ignored)")
+    if vram_shared is not None and vram_shared > 0:
+        print(f"   Shared VRAM (WDDM): {vram_shared / 2**30:.2f} GiB")
 
     tops = _top_processes(data)
     if tops:
         detail = " | ".join(f"{n} {p:.0f}% ({w / 2**30:.1f} GiB)" for n, p, w in tops if p > 1)
         if detail:
             print(f"🔎 Top CPU processes: {detail}")
+
+    spill = (
+        vram_shared is not None
+        and vram_shared > 0
+        and args.vram_shared_gib > 0
+        and vram_shared >= args.vram_shared_gib * 2**30
+    )
+    if spill:
+        print(
+            f"\n⚠️  Shared-VRAM spill: {vram_shared / 2**30:.2f} GiB in WDDM shared memory "
+            f"(>= {args.vram_shared_gib:g} GiB) — a workload already overflowed dedicated VRAM into "
+            "system RAM; find and free its owner process before launching."
+        )
 
     if depasses:
         depasses_labels = [labels[k] for k in depasses]

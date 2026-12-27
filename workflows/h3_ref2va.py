@@ -33,6 +33,7 @@ from core.config import (
 )
 from core.diffusion import generer_video_fl2va_h3, generer_video_ref2va_h3
 from core.process import EngineError, run_engine
+from core.run_times import build_signature, estimate_run_duration, record_run_duration
 from workflows.base import BaseWorkflow, WorkflowRegistry
 
 SCRIPT_CHECK_CHARGE = Path(__file__).resolve().parent.parent / "scripts" / "check_charge_systeme.py"
@@ -145,6 +146,19 @@ class H3Ref2VAWorkflow(BaseWorkflow):
             if ref_audio_arg:
                 raise ValueError("FL2VA (--init-img/--end-img) cannot be combined with Ref2VA --ref-audio.")
             frames_demandes = int(params.get("frames") or 22)
+            width_gen = int(params.get("width") or 864)
+            height_gen = int(params.get("height") or 480)
+            signature = build_signature(
+                self.name, mode="fl2va", frames=frames_demandes, steps=steps,
+                turbo=int(turbo), size=f"{width_gen}x{height_gen}",
+            )
+            estimation = estimate_run_duration(self.name, signature)
+            if estimation:
+                self.log(
+                    f"Estimated ~{estimation['minutes']} min on this PC "
+                    f"({estimation['runs']} past runs of this exact recipe — {estimation['scope']}).",
+                    emoji="⏱️",
+                )
             self.log(f"H3 FL2VA generation ({start_img} -> {end_img or 'open'})...")
             debut = time.time()
             generer_video_fl2va_h3(
@@ -154,8 +168,8 @@ class H3Ref2VAWorkflow(BaseWorkflow):
                 sd_cli=self.config.get("sd_cli"),
                 video_frames=frames_demandes,
                 fps=24,
-                width=int(params.get("width") or 864),
-                height=int(params.get("height") or 480),
+                width=width_gen,
+                height=height_gen,
                 steps=steps,
                 cfg_scale=float(params.get("cfg_scale") or 1.0),
                 seed=int(params.get("seed", -1)),
@@ -168,6 +182,8 @@ class H3Ref2VAWorkflow(BaseWorkflow):
                 log_fn=self.log,
             )
             duree_min = (time.time() - debut) / 60.0
+            if not dry_run:
+                record_run_duration(self.name, signature, duree_min * 60.0)
             resultat = {
                 "mode": "fl2va",
                 "prompt": prompt,
@@ -226,17 +242,37 @@ class H3Ref2VAWorkflow(BaseWorkflow):
             elif not a_audio:
                 self.log("Source without audio track → video-only reference (prompt without <Audio 1>).", emoji="⚠️")
 
-        self.log(f"H3 Ref2VA generation (allow ~{38 if turbo else 70} min for 22 frames on this machine)...")
+        frames_gen = int(params.get("frames") or 22)
+        width_gen = int(params.get("width") or 864)
+        height_gen = int(params.get("height") or 480)
+        signature = build_signature(
+            self.name, mode="ref2va", frames=frames_gen, steps=steps,
+            turbo=int(turbo), size=f"{width_gen}x{height_gen}",
+        )
+        estimation = estimate_run_duration(self.name, signature)
+        if estimation:
+            self.log(
+                f"Estimated ~{estimation['minutes']} min on this PC "
+                f"({estimation['runs']} past runs of this exact recipe — {estimation['scope']}).",
+                emoji="⏱️",
+            )
+        else:
+            self.log(
+                "No local calibration yet for this exact recipe — hardware landmarks for 22 frames "
+                "on RX 6950 XT (2026-11 builds): ~17 min turbo / ~36 min base; this run will calibrate the ledger.",
+                emoji="⏱️",
+            )
+        self.log("H3 Ref2VA generation...")
         debut = time.time()
         generer_video_ref2va_h3(
             prompt=prompt,
             sd_cli=self.config.get("sd_cli"),
             ref_video_dir=ref_frames_dir,
             ref_audio_path=ref_audio_path,
-            video_frames=int(params.get("frames") or 22),
+            video_frames=frames_gen,
             fps=24,  # H3 enforces 24 fps (any other value is overridden by the model)
-            width=int(params.get("width") or 864),
-            height=int(params.get("height") or 480),
+            width=width_gen,
+            height=height_gen,
             steps=steps,
             cfg_scale=float(params.get("cfg_scale") or 1.0),
             seed=int(params.get("seed", -1)),
@@ -249,6 +285,8 @@ class H3Ref2VAWorkflow(BaseWorkflow):
             log_fn=self.log
         )
         duree_min = (time.time() - debut) / 60.0
+        if not dry_run:
+            record_run_duration(self.name, signature, duree_min * 60.0)
 
         resultat = {
             "prompt": prompt,

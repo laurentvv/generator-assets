@@ -262,7 +262,19 @@ def telecharger(url: str, dest: str, nb_travailleurs: int = NB_TRAVAILLEURS_DEFA
         log(f"✅ SHA-256 verified: {digest}")
     else:
         log(f"ℹ️  SHA-256 (no pin provided — record it): {digest}")
-    os.replace(dest + ".download", dest)
+    # Bounded retry on the final promotion: Defender/the Windows indexer can
+    # hold the .download file for a few seconds right after the last write,
+    # and os.replace then fails with PermissionError — at that point the whole
+    # multi-GiB download is already SHA-verified, so retry instead of losing
+    # it (pattern ported from YUZU Creator Studio's _rename_retry).
+    for tentative in range(10):
+        try:
+            os.replace(dest + ".download", dest)
+            break
+        except PermissionError:
+            if tentative == 9:
+                raise
+            time.sleep(1.0)
     for residu in (dest + ".part", chemin_etat):
         if os.path.exists(residu):
             os.remove(residu)
