@@ -22,17 +22,17 @@ if str(REPO_ROOT) not in sys.path:
 
 
 # ---------------------------------------------------------------------------
-# 1. sd-cli master-1307-0a45f1e pin
+# 1. sd-cli master-1350-f8259ea pin
 # ---------------------------------------------------------------------------
 
 
-def test_manifest_pins_sdcli_master_1307():
+def test_manifest_pins_sdcli_master_1350():
     manifest = json.loads((REPO_ROOT / "scripts" / "engines_manifest.json").read_text(encoding="utf-8"))
     sd_cli = manifest["moteurs"]["sd-cli"]
-    assert "master-1307-0a45f1e" in sd_cli["raison_epinglage"]
+    assert "master-1350-f8259ea" in sd_cli["raison_epinglage"]
     for os_key in ("windows", "linux", "macos-arm64"):
         card = sd_cli["plateformes"][os_key]
-        assert card["epingle"] == "master-1307-0a45f1e"
+        assert card["epingle"] == "master-1350-f8259ea"
         assert len(card["sha256"]) == 64
 
 
