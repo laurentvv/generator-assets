@@ -74,6 +74,41 @@ def enregistrer_asset_dans_pack_mpfb(
         return False
 
 
+DEFAULT_FACIAL_EXPRESSIONS = (
+    "mouth-open",
+    "mouth-corner-puller",
+    "mouth-depression",
+    "mouth-pursing",
+    "eye-left-closure",
+    "eye-right-closure",
+    "eyebrows-left-up",
+    "eyebrows-right-up",
+    "eyebrows-left-down",
+    "eyebrows-right-down",
+)
+
+
+def blender_load_facial_expressions_snippet(
+    expressions: Optional[List[str]] = None,
+) -> str:
+    """Blender snippet loading MPFB facial expression targets as zero-weight shape keys.
+
+    Exported as glTF morph targets (`blend_shapes/*` in Godot 4) when `export_apply=False`,
+    preserving full compatibility with the Mixamo body skeleton.
+    """
+    expr_list = list(DEFAULT_FACIAL_EXPRESSIONS) if expressions is None else list(expressions)
+    if not expr_list:
+        return ""
+    expr_json = json.dumps(expr_list)
+    return (
+        f"for _expr_name in {expr_json}:\n"
+        "    _expr_path = TargetService.target_full_path(_expr_name)\n"
+        "    if not _expr_path:\n"
+        '        raise FileNotFoundError(f"MPFB facial expression target \'{_expr_name}\' not found")\n'
+        "    TargetService.load_target(human, _expr_path, weight=0.0, name=_expr_name)\n"
+    )
+
+
 def blender_force_opaque_materials_snippet() -> str:
     """Blender snippet forcing opaque glTF export (`alphaMode=OPAQUE`) on non-transparent materials.
 
@@ -1160,7 +1195,10 @@ def creer_corps_personnage_mpfb(
     hair_asset: str = "short01.mhclo",
     hair_color: tuple = (0.015, 0.015, 0.018, 1.0),
     clothes_assets: Optional[List[tuple]] = None,
-    rig: str = "mixamo"
+    rig: str = "mixamo",
+    eye_asset: str = "low-poly.mhclo",
+    include_eyelashes: bool = True,
+    facial_expressions: Optional[List[str]] = None,
 ) -> bool:
     """
     Automatically builds the complete 3D body of a MakeHuman / MPFB2 character in Blender:
@@ -1195,6 +1233,8 @@ def creer_corps_personnage_mpfb(
     clothes_repr = json.dumps(selected_clothes)
 
     hair_asset_stem = Path(hair_asset).stem
+    facial_expr_snippet = blender_load_facial_expressions_snippet(facial_expressions)
+    eyelashes_entry = '    ("eyelashes", "eyelashes01.mhclo", "Eyelashes"),\n' if include_eyelashes else ""
 
     script = f"""
 import bpy
@@ -1268,10 +1308,13 @@ if ink_json and os.path.exists(ink_json) and _type_mat in ("makeskin", "layered_
 if "{rig}":
     HumanService.add_builtin_rig(human, "{rig}")
 
-# 4. Native assets (eyes, eyebrows, tongue, teeth, hair, clothes)
+# 3.5 Facial expression shape keys (zero-weight at rest, exported as glTF morph targets)
+{facial_expr_snippet}
+
+# 4. Native assets (eyes, eyelashes, eyebrows, tongue, teeth, hair, clothes)
 base_assets = [
-    ("eyes", "low-poly.mhclo", "Eyes"),
-    ("eyebrows", "eyebrow001.mhclo", "Eyebrows"),
+    ("eyes", "{eye_asset}", "Eyes"),
+{eyelashes_entry}    ("eyebrows", "eyebrow001.mhclo", "Eyebrows"),
     ("tongue", "tongue01.mhclo", "Tongue"),
     ("teeth", "teeth_base.mhclo", "Teeth"),
     ("hair", "{hair_asset}", "Hair"),
@@ -1319,7 +1362,7 @@ if corps and corps.data.materials:
 # Eye shaders (cyan texture + inner glow)
 eye_path = r"{eye_tex_esc}"
 for o in bpy.data.objects:
-    if o.type != 'MESH' or 'low-poly' not in o.name.lower():
+    if o.type != 'MESH' or not any(k in o.name.lower() for k in ('low-poly', 'high-poly')):
         continue
     for mat in o.data.materials:
         if not mat.use_nodes:
