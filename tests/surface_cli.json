@@ -607,6 +607,17 @@
  ],
  [
   [
+   "--doctor"
+  ],
+  "doctor",
+  "_StoreTrueAction",
+  "False",
+  null,
+  0,
+  null
+ ],
+ [
+  [
    "--donnees"
   ],
   "donnees",
