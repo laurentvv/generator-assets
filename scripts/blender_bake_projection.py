@@ -31,7 +31,7 @@ print(f" 👤 Authentic 2D source: {PORTRAIT_2D}")
 print("=" * 65)
 
 # 1. Blank scene & MPFB2 activation
-bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.read_homefile(use_empty=True)
 try:
     bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")
 except Exception as e:

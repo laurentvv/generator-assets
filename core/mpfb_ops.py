@@ -82,6 +82,33 @@ def verifier_mpfb_disponible() -> bool:
     return os.path.exists(DEFAULT_MPFB_DATA_DIR)
 
 
+def mpfb_safe_prologue(strict: bool = True) -> str:
+    """Safe Blender headless prologue for MPFB scripts.
+
+    Uses `read_homefile(use_empty=True)` instead of `read_factory_settings(use_empty=True)`:
+    in Blender 5.x, calling `read_factory_settings` followed by `addon_enable("bl_ext...")`
+    triggers `wheel_manager.apply_action()` with an empty addon list and can delete Python
+    wheels installed by other extensions in `.local/lib/python*/site-packages`.
+    """
+    missing_action = (
+        'raise RuntimeError("MPFB library missing: low-poly.mhclo (eyes) not found under " + _loc._user_data)'
+        if strict
+        else 'print("MPFB_LIBRARY_MISSING: no eyes found under " + _loc._user_data)'
+    )
+    return (
+        'bpy.ops.wm.read_homefile(use_empty=True)\n'
+        'import sys as _sys\n'
+        'if not any(m.endswith("mpfb.services.assetservice") for m in _sys.modules):\n'
+        '    bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")\n'
+        '_find = lambda end: next(_sys.modules[m] for m in list(_sys.modules) if m.endswith(end))\n'
+        '_loc = _find("mpfb.services.locationservice").LocationService\n'
+        f'_loc._user_data = r"{DEFAULT_MPFB_DATA_DIR}"\n'
+        '_find("mpfb.services.assetservice").AssetService.update_all_asset_lists()\n'
+        'if not _find("mpfb.services.assetservice").AssetService.find_asset_absolute_path("low-poly.mhclo", asset_subdir="eyes"):\n'
+        f'    {missing_action}\n'
+    )
+
+
 def generer_script_blender_makeclothes(
     asset_name: str,
     part_type: str,
@@ -354,7 +381,7 @@ try:
 except ImportError:
     from mpfb.services import HumanService, ObjectService, ClothesService, MaterialService
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.read_homefile(use_empty=True)
 
 # 1. Create a New Human in MPFB
 human = HumanService.create_human(mask_helpers=True, detailed_helpers=False, feet_on_ground=True)
@@ -1214,8 +1241,9 @@ all_assets = base_assets + clothes_list
 
 for subdir, fname, atype in all_assets:
     p = AssetService.find_asset_absolute_path(fname, asset_subdir=subdir)
-    if p:
-        HumanService.add_mhclo_asset(p, human, asset_type=atype, material_type="GAMEENGINE")
+    if not p:
+        raise FileNotFoundError(f"MPFB asset '{{subdir}}/{{fname}}' ({{atype}}) not found in MPFB library.")
+    HumanService.add_mhclo_asset(p, human, asset_type=atype, material_type="GAMEENGINE")
 
 bpy.context.view_layer.update()
 

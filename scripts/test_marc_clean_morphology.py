@@ -21,7 +21,7 @@ def dynamic_import(absolute_package_str, key):
                 return getattr(mpfb_mod, key)
     raise ValueError(f"Module {absolute_package_str} not found")
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.read_homefile(use_empty=True)
 try:
     bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")
 except Exception:
@@ -146,7 +146,7 @@ bpy.ops.export_scene.gltf(filepath=out_glb, export_format='GLB', use_selection=T
 bpy.ops.export_scene.gltf(filepath=local_glb, export_format='GLB', use_selection=True)
 
 # 9. Studio validation render
-bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.read_homefile(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=out_glb)
 
 all_objs = [o for o in bpy.data.objects if o.type == 'MESH']

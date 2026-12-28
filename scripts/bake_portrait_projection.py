@@ -25,7 +25,7 @@ OUT_SKIN_NORM = r"C:\Users\laurent\AppData\Roaming\Blender Foundation\Blender\5.
 BASE_SKIN_PATH = r"C:\Users\laurent\AppData\Roaming\Blender Foundation\Blender\5.2\mpfb\data\skins\young_caucasian_male\young_lightskinned_male_diffuse.png"
 
 # 1. Blank scene
-bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.read_homefile(use_empty=True)
 try:
     bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")
 except Exception:
