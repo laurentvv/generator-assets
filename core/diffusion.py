@@ -9,7 +9,9 @@ Automatically detects Flux.1 models (GGUF + Encoders) and SDXL / SD 1.5 (Safeten
 from contextlib import contextmanager
 import logging
 import os
+import re
 import shutil  # noqa: F401 — kept for callers/tests patching diffusion.shutil.disk_usage
+import subprocess
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
@@ -101,6 +103,24 @@ def est_modele_flux(sd_model_path: str) -> bool:
         return False
     nom = os.path.basename(sd_model_path).lower()
     return "flux" in nom or "chroma" in nom or nom.endswith(".gguf")
+
+
+_SD_CLI_HELP_CACHE: dict[str, str] = {}
+
+
+def _sd_cli_supports_flag(sd_cli: str, flag: str) -> bool:
+    """Checks (cached per binary) whether `sd-cli --help` documents `flag`."""
+    help_txt = _SD_CLI_HELP_CACHE.get(sd_cli)
+    if help_txt is None:
+        try:
+            probe = subprocess.run(
+                [sd_cli, "--help"], capture_output=True, text=True, timeout=15
+            )
+            help_txt = (probe.stdout or "") + "\n" + (probe.stderr or "")
+        except Exception:
+            help_txt = ""
+        _SD_CLI_HELP_CACHE[sd_cli] = help_txt
+    return bool(re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", help_txt))
 
 
 def formater_prompt_avec_loras(prompt: str, loras: Optional[List[Union[str, Tuple[str, float]]]] = None) -> str:
@@ -309,6 +329,11 @@ def generer_image_vulkan(
                     commande.extend(["--control-type", control_type])
 
             if ip_adapter and ip_adapter_image and clip_vision:
+                if not _sd_cli_supports_flag(sd_cli, "--ip-adapter"):
+                    raise RuntimeError(
+                        f"Installed sd-cli ({sd_cli}) does not support --ip-adapter flags; "
+                        "cannot run IP-Adapter conditioning."
+                    )
                 commande.extend([
                     "--ip-adapter", ip_adapter,
                     "--ip-adapter-image", ip_adapter_image,

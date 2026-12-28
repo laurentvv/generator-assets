@@ -348,7 +348,13 @@ def compiler_vetement_mpfb(
     try:
         cmd = [blender_bin, "--background", "--python", temp_script_path]
         res = run_engine(cmd, check=False, timeout=90, etiquette="blender mpfb compile")
-        if "SUCCESS:" in res.stdout:
+        mhclo_out = os.path.join(output_folder, f"{asset_name}.mhclo")
+        if (
+            res.returncode == 0
+            and "SUCCESS:" in (res.stdout or "")
+            and os.path.isfile(mhclo_out)
+            and os.path.getsize(mhclo_out) > 0
+        ):
             # .thumb thumbnail generation (128x128) via Pillow on the host Python side
             thumb_path = os.path.join(output_folder, f"{asset_name}.thumb")
             if diffuse_path and os.path.exists(diffuse_path):
@@ -555,10 +561,15 @@ if r"{render_png_esc}":
         cmd = [blender_bin, "--background", "--python", temp_script_path]
         res = run_engine(cmd, check=False, timeout=120, etiquette="blender mpfb dressing")
         stdout_txt = res.stdout or ""
-        if "BLEND_SAVED_SUCCESS" in stdout_txt:
+        if (
+            res.returncode == 0
+            and "BLEND_SAVED_SUCCESS" in stdout_txt
+            and os.path.isfile(output_blend_path)
+            and os.path.getsize(output_blend_path) > 0
+        ):
             return True
         else:
-            print(f"Dressed character creation error: {res.stderr or stdout_txt}")
+            print(f"Dressed character creation error (rc={res.returncode}): {res.stderr or stdout_txt}")
             return False
     finally:
         if os.path.exists(temp_script_path):
@@ -1356,10 +1367,15 @@ print("BODY_CREATED_SUCCESS")
         cmd = [blender_bin, "--background", "--python", temp_script]
         res = run_engine(cmd, check=False, timeout=300, etiquette="blender mpfb body")
         stdout_txt = res.stdout or ""
-        if "BODY_CREATED_SUCCESS" in stdout_txt:
+        blend_ok = os.path.isfile(output_blend_path) and os.path.getsize(output_blend_path) > 0
+        glb_ok = (not output_glb_path) or (os.path.isfile(output_glb_path) and os.path.getsize(output_glb_path) > 0)
+        if res.returncode == 0 and "BODY_CREATED_SUCCESS" in stdout_txt and blend_ok and glb_ok:
             return True
         else:
-            print(f"MPFB body creation error: {res.stderr or stdout_txt}")
+            print(
+                f"MPFB body creation error (rc={res.returncode}, blend_ok={blend_ok}, glb_ok={glb_ok}): "
+                f"{res.stderr or stdout_txt}"
+            )
             return False
     finally:
         if os.path.exists(temp_script):
