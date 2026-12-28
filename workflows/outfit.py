@@ -208,6 +208,10 @@ print(f"🎮 Godot GLB exported: {glb_file}")
         res = run_engine([blender_bin, "--background", "--python-expr", script_blender],
                          check=False, timeout=1800, etiquette="blender outfit")
         self.log(res.stdout)
+        if res.returncode != 0:
+            raise RuntimeError(f"Blender outfit update failed (exit {res.returncode}): {res.stderr or res.stdout}")
+        if not os.path.isfile(glb_file) or os.path.getsize(glb_file) == 0:
+            raise FileNotFoundError(f"Expected GLB output not produced or empty: {glb_file}")
 
         # 4. Cycles validation render
         from scripts.character_pipeline import etape_3_rendre_validation
