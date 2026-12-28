@@ -19,10 +19,13 @@ def test_sd_cli_ip_adapter_raises_clear_error_when_unsupported(monkeypatch, tmp_
     fake_img.write_bytes(b"png")
 
     # Simulate an sd-cli binary whose --help does NOT expose --ip-adapter
+    # (including a substring trap `--ip-adapter-image` that must NOT false-positive)
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda *a, **kw: subprocess.CompletedProcess(a[0], 0, stdout="--model --prompt --output\n", stderr=""),
+        lambda *a, **kw: subprocess.CompletedProcess(
+            a[0], 0, stdout="--model --prompt --output --ip-adapter-image\n", stderr=""
+        ),
     )
     if hasattr(diffusion, "_SD_CLI_HELP_CACHE"):
         diffusion._SD_CLI_HELP_CACHE.clear()

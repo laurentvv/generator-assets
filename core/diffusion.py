@@ -9,6 +9,7 @@ Automatically detects Flux.1 models (GGUF + Encoders) and SDXL / SD 1.5 (Safeten
 from contextlib import contextmanager
 import logging
 import os
+import re
 import shutil  # noqa: F401 — kept for callers/tests patching diffusion.shutil.disk_usage
 import subprocess
 import tempfile
@@ -119,7 +120,7 @@ def _sd_cli_supports_flag(sd_cli: str, flag: str) -> bool:
         except Exception:
             help_txt = ""
         _SD_CLI_HELP_CACHE[sd_cli] = help_txt
-    return flag in help_txt
+    return bool(re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", help_txt))
 
 
 def formater_prompt_avec_loras(prompt: str, loras: Optional[List[Union[str, Tuple[str, float]]]] = None) -> str:
