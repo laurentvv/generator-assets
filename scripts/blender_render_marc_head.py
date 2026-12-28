@@ -19,7 +19,7 @@ def dynamic_import(absolute_package_str, key):
 TEXTURE_DIFFUSE = r"C:\GIT\generator-assets\godot_assets\skins\marc_novice\marc_novice_diffuse.png"
 SORTIE_RENDER = r"C:\GIT\generator-assets\godot_assets\marc_3d_projected_render.png"
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.read_homefile(use_empty=True)
 try:
     bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")
 except Exception:
