@@ -135,7 +135,7 @@ def main():
 name marc_novice
 tag MPFB
 diffuseTexture marc_novice_diffuse.png
-normalTexture marc_novice_normal.png
+normalmapTexture marc_novice_normal.png
 roughness 0.60
 metallic 0.0
 alphaToCoverage False
