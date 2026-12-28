@@ -1044,24 +1044,86 @@ def mesurer_lufs(chemin: str, filtre_amont: Optional[str] = None) -> Dict[str, f
     }
 
 
-def exporter_bed_lufs(chemin_source: str, chemin_sortie: str, lufs_cible: float = -30.0) -> Dict[str, float]:
-    """Normalizes a WAV to lufs_cible (2-pass loudnorm, linear mode when possible)."""
-    ffmpeg = resoudre_ffmpeg()
-    mesures = mesurer_lufs(chemin_source)
+def detecter_silence_final(audio: np.ndarray, sr: int, seuil_db: float = -45.0, fenetre_ms: float = 50.0) -> float:
+    """Returns duration in seconds of trailing silence below `seuil_db` at the end of `audio`."""
+    if audio.size == 0 or sr <= 0:
+        return 0.0
+    mono = _mono(audio)
+    hop = max(1, int(sr * fenetre_ms / 1000.0))
+    seuil_lin = 10.0 ** (seuil_db / 20.0)
+    n = len(mono)
+    end_idx = n
+    while end_idx > 0:
+        start_idx = max(0, end_idx - hop)
+        rms = float(np.sqrt((mono[start_idx:end_idx] ** 2).mean()))
+        if rms >= seuil_lin:
+            break
+        end_idx = start_idx
+    return (n - end_idx) / float(sr)
 
-    ecart = abs(mesures["I"] - lufs_cible)
-    filtre = (
-        f"loudnorm=I={lufs_cible}:TP=-3.0:LRA=7.0:"
-        f"measured_I={mesures['I']}:measured_TP={mesures['TP']}:"
-        f"measured_LRA={mesures['LRA']}:measured_thresh={mesures['thresh']}:"
-        f"offset={mesures['offset']}:linear=true"
-        if ecart <= 30.0
-        else f"loudnorm=I={lufs_cible}:TP=-3.0:LRA=7.0"
-    )
-    cmd = [ffmpeg, "-hide_banner", "-y", "-i", chemin_source, "-af", filtre,
-           "-ar", str(SR_CIBLE), "-c:a", "pcm_s16le", chemin_sortie]
-    run_engine(cmd, check=True, timeout=180, etiquette="ffmpeg bed normalization")
-    return mesurer_lufs(chemin_sortie)
+
+def trim_trailing_silence(
+    audio: np.ndarray,
+    sr: int,
+    seuil_db: float = -45.0,
+    max_tail_s: float = 0.25,
+) -> Tuple[np.ndarray, float]:
+    """Trims trailing dead silence below `seuil_db`, keeping up to `max_tail_s` natural tail."""
+    tail_s = detecter_silence_final(audio, sr, seuil_db=seuil_db)
+    if tail_s <= max_tail_s or sr <= 0:
+        return audio, 0.0
+    keep_samples = max(1, len(audio) - int((tail_s - max_tail_s) * sr))
+    removed_s = (len(audio) - keep_samples) / float(sr)
+    return audio[:keep_samples], removed_s
+
+
+def exporter_bed_lufs(
+    chemin_source: str,
+    chemin_sortie: str,
+    lufs_cible: float = -30.0,
+    trim_silence: bool = True,
+    max_lufs_drift: float = 4.0,
+) -> Dict[str, float]:
+    """Normalizes a WAV to lufs_cible (2-pass loudnorm + -1 dBTP limiter, trimming dead tail)."""
+    ffmpeg = resoudre_ffmpeg()
+    source_effective = chemin_source
+    tmp_trimmed = None
+    try:
+        if trim_silence:
+            audio, sr = charger_audio(chemin_source)
+            if detecter_silence_final(audio, sr) > 1.0:
+                trimmed, _ = trim_trailing_silence(audio, sr)
+                fd, tmp_trimmed = tempfile.mkstemp(suffix=".wav", prefix="ga_bed_trim_")
+                os.close(fd)
+                soundfile.write(tmp_trimmed, trimmed, sr, subtype="PCM_16")
+                source_effective = tmp_trimmed
+
+        mesures = mesurer_lufs(source_effective)
+        ecart = abs(mesures["I"] - lufs_cible)
+        loudnorm = (
+            f"loudnorm=I={lufs_cible}:TP=-3.0:LRA=7.0:"
+            f"measured_I={mesures['I']}:measured_TP={mesures['TP']}:"
+            f"measured_LRA={mesures['LRA']}:measured_thresh={mesures['thresh']}:"
+            f"offset={mesures['offset']}:linear=true"
+            if ecart <= 30.0
+            else f"loudnorm=I={lufs_cible}:TP=-3.0:LRA=7.0"
+        )
+        filtre = f"{loudnorm},alimiter=limit=-1.0dB:level=disabled"
+        cmd = [ffmpeg, "-hide_banner", "-y", "-i", source_effective, "-af", filtre,
+               "-ar", str(SR_CIBLE), "-c:a", "pcm_s16le", chemin_sortie]
+        run_engine(cmd, check=True, timeout=180, etiquette="ffmpeg bed normalization")
+        final = mesurer_lufs(chemin_sortie)
+        if abs(final["I"] - lufs_cible) > max_lufs_drift:
+            raise RuntimeError(
+                f"Bed normalization missed target {lufs_cible} LUFS (got {final['I']} LUFS) for {chemin_sortie}"
+            )
+        return final
+    finally:
+        if tmp_trimmed and os.path.exists(tmp_trimmed):
+            try:
+                os.remove(tmp_trimmed)
+            except OSError:
+                pass
 
 
 def convertir_mp3(chemin_source: str, chemin_sortie: str, debit_k: int = 192) -> str:
