@@ -13,23 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-MPFB_SCRIPTS_CHECKED = [
-    "scripts/bake_portrait_projection.py",
-    "scripts/blender_bake_projection.py",
-    "scripts/blender_camera_project_face.py",
-    "scripts/blender_render_marc_head.py",
-    "scripts/build_complete_solid_marc.py",
-    "scripts/debug_uvs.py",
-    "scripts/find_exact_uvs.py",
-    "scripts/inspect_makehuman_face_uvs.py",
-    "scripts/makeclothes_from_mesh.py",
-    "scripts/test_bake_and_render.py",
-    "scripts/test_clean_render.py",
-    "scripts/test_helper_before_bake.py",
-    "scripts/test_helper_delete.py",
-    "scripts/test_marc_clean_morphology.py",
-    "scripts/test_soft_face.py",
-]
+# scripts/generic_character_pipeline.py is refactored on feat/character-skin
+EXCLUDED_PENDING_BRANCH = {"scripts/generic_character_pipeline.py"}
 
 
 def test_mpfb_safe_prologue_exists_and_is_strict():
@@ -46,8 +31,11 @@ def test_mpfb_safe_prologue_exists_and_is_strict():
 
 def test_mpfb_scripts_do_not_combine_factory_settings_and_addon_enable():
     offenders = []
-    for rel in MPFB_SCRIPTS_CHECKED:
-        src = (ROOT / rel).read_text(encoding="utf-8", errors="replace")
+    for path in sorted((ROOT / "scripts").glob("*.py")):
+        rel = str(path.relative_to(ROOT)).replace("\\", "/")
+        if rel in EXCLUDED_PENDING_BRANCH:
+            continue
+        src = path.read_text(encoding="utf-8", errors="replace")
         if "read_factory_settings" in src and "addon_enable" in src:
             offenders.append(rel)
     assert not offenders, (
