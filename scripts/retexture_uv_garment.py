@@ -102,6 +102,7 @@ def main():
 
     # 3. Applying the UV textures in Blender
     from core.blender_ops import trouver_blender
+    from core.mpfb_ops import blender_force_opaque_materials_snippet
     blender_bin = trouver_blender()
 
     script_blender = f"""# -*- coding: utf-8 -*-
@@ -147,7 +148,10 @@ def assign_uv_material(obj_name, diffuse_path, normal_path, roughness_val=0.85):
 assign_uv_material("worksuit", r"{worksuit_out}", r"{ws_norm_out}", roughness_val=0.90)
 assign_uv_material("shoes", r"{shoes_out}", r"{sh_norm_out}", roughness_val=0.75)
 
+bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=blend_file)
+
+{blender_force_opaque_materials_snippet()}
 
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(

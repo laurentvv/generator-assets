@@ -13,6 +13,7 @@ from core.diffusion import generer_image_vulkan
 from core.image_ops import generer_normal_map
 from core.llm import construire_prompt_coherant
 from core.blender_ops import trouver_blender
+from core.mpfb_ops import blender_force_opaque_materials_snippet
 from core.process import run_engine
 from workflows.base import BaseWorkflow, WorkflowRegistry
 
@@ -186,8 +187,11 @@ def apply_pbr_material(obj_part_name, albedo_file, normal_file, uv_scale, roughn
 apply_pbr_material("worksuit", r"{os.path.abspath(top_albedo_path)}", r"{os.path.abspath(top_norm_path)}", 4.0, 0.85)
 apply_pbr_material("shoes", r"{os.path.abspath(shoes_albedo_path)}", r"{os.path.abspath(shoes_norm_path)}", 3.0, 0.70)
 
+bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=blend_file)
 print(f"💾 Blender scene saved: {{blend_file}}")
+
+{blender_force_opaque_materials_snippet()}
 
 # GLB export for Godot
 bpy.ops.object.select_all(action='SELECT')
