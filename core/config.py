@@ -325,7 +325,7 @@ DEFAULT_WAN_S2V_TURBO_LORA = os.getenv(
 )
 
 # Music models (MiniMax-Music3 GGUF via audio.cpp + Music Flamingo via llama.cpp)
-DEFAULT_MUSIC3_DIR = os.getenv("MUSIC3_MODEL_DIR", os.path.join(DEFAULT_MODEL_DIR, "MiniMax-Music3-GGUF"))
+DEFAULT_MUSIC3_DIR = os.getenv("MUSIC3_MODEL_DIR", chercher_fichier_modele("MiniMax-Music3-GGUF"))
 DEFAULT_MUSIC3_LM = os.getenv("MUSIC3_LM_PATH", os.path.join(DEFAULT_MUSIC3_DIR, "language_model_q4_0.gguf"))
 # ACE-Step 1.5 Turbo GGUF (bf16) via audio.cpp — monolithic package, MIT licence.
 # ⚠️ q8_0 unsupported for this family (planner sampling failure).

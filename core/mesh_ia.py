@@ -222,7 +222,7 @@ bg.inputs[1].default_value = 0.8
 bpy.context.scene.world = monde
 
 scn = bpy.context.scene
-for moteur in ("BLENDER_EEVEE_NEXT_RENDER", "BLENDER_EEVEE_RENDER", "BLENDER_EEVEE"):
+for moteur in ("BLENDER_EEVEE", "CYCLES"):
     try:
         scn.render.engine = moteur
         break

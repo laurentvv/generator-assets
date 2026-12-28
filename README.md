@@ -13,7 +13,7 @@
 [![Vulkan Hardware](https://img.shields.io/badge/Vulkan-Hardware%20Accelerated-red.svg?logo=vulkan&logoColor=white)](https://www.vulkan.org/)
 [![Video AI](https://img.shields.io/badge/Video%20AI-Wan%202.1%2F2.2%20•%20LTX--2.5%20•%20H3-8A2BE2.svg)](#-2-ai-video--cinematics)
 [![Music AI](https://img.shields.io/badge/Music%20AI-ACE--Step%201.5%20•%20MiniMax--Music3-1DB954.svg)](#-3-music-voice--audio-design)
-[![Workflows](https://img.shields.io/badge/Workflows-71%20Production%20Pipelines-orange.svg)](#-workflow-catalog-by-domain)
+[![Workflows](https://img.shields.io/badge/Workflows-83%20Production%20Pipelines-orange.svg)](#-workflow-catalog-by-domain)
 [![AI-Ready Skill](https://img.shields.io/badge/AI--Ready-built--in%20agent%20skill-8A2BE2.svg)](#-built-in-ai-agent-skill-agentsskillsgenerator-assets)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -129,7 +129,7 @@ Isolate game items with zero white halos, quantize to classic retro palettes, an
 <span id="workflow-hub"></span>
 ## 📦 Workflow Catalog by Domain
 
-The engine ships **75 autonomous workflows**. Every workflow accepts natural language, enforces strict VRAM constraints, and outputs production assets:
+The engine ships **83 autonomous workflows**. Every workflow accepts natural language, enforces strict VRAM constraints, and outputs production assets:
 
 ```bash
 uv run python main.py -w <workflow_name> [options]
@@ -343,7 +343,7 @@ To keep this landing page fast and readable, technical deep-dives have been orga
 ```text
 generator-assets/
 ├── core/                   # Engine core: config, CLI orchestrators, LLM enrichers, PBR generators
-├── workflows/              # 75 autonomous media generation workflow implementations
+├── workflows/              # 83 autonomous media generation workflow implementations
 ├── godot_assets/           # Default output directory for engine-ready game assets
 ├── output/                 # Output directory for video renders, audio tracks, and contact sheets
 ├── scripts/                # Specialized helper utilities, downloaders, and Vulkan builders
