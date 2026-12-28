@@ -158,7 +158,7 @@ bpy.ops.export_scene.gltf(
     filepath=r"{GLB_FILE}",
     export_format='GLB',
     use_selection=True,
-    export_apply=True,
+    export_apply=False,
     export_materials='EXPORT',
     export_yup=True
 )

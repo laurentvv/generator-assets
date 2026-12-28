@@ -1296,13 +1296,14 @@ if corps and corps.data.materials:
     mat = corps.data.materials[0]
     b = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     b.inputs['Roughness'].default_value = 0.48
-    nt = mat.node_tree
-    bruit = nt.nodes.new('ShaderNodeTexNoise')
-    bruit.inputs['Scale'].default_value = 180.0
-    bosse = nt.nodes.new('ShaderNodeBump')
-    bosse.inputs['Strength'].default_value = 0.15
-    nt.links.new(bruit.outputs['Fac'], bosse.inputs['Height'])
-    nt.links.new(bosse.outputs['Normal'], b.inputs['Normal'])
+    if not b.inputs['Normal'].is_linked:
+        nt = mat.node_tree
+        bruit = nt.nodes.new('ShaderNodeTexNoise')
+        bruit.inputs['Scale'].default_value = 180.0
+        bosse = nt.nodes.new('ShaderNodeBump')
+        bosse.inputs['Strength'].default_value = 0.15
+        nt.links.new(bruit.outputs['Fac'], bosse.inputs['Height'])
+        nt.links.new(bosse.outputs['Normal'], b.inputs['Normal'])
 
 # Eye shaders (cyan texture + inner glow)
 eye_path = r"{eye_tex_esc}"
@@ -1338,7 +1339,7 @@ if out_glb:
         filepath=out_glb,
         export_format='GLB',
         use_selection=True,
-        export_apply=True,
+        export_apply=False,
         export_materials='EXPORT',
         export_yup=True
     )

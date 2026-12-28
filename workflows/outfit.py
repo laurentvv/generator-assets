@@ -199,7 +199,7 @@ bpy.ops.export_scene.gltf(
     filepath=r"{os.path.abspath(glb_file)}",
     export_format='GLB',
     use_selection=True,
-    export_apply=True,
+    export_apply=False,
     export_materials='EXPORT',
     export_yup=True
 )
