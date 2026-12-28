@@ -122,6 +122,12 @@ def main():
             print("✅ All executables and model files are ready!")
         sys.exit(0 if valide else 1)
 
+    if getattr(args, "doctor", False):
+        from cli.doctor import print_doctor_report, run_doctor
+        rapport = run_doctor()
+        print_doctor_report(rapport)
+        sys.exit(0 if rapport["ok"] else 1)
+
     prompt_texte = args.prompt_flag or args.prompt
 
     # Launch interactive mode if explicitly requested or if no parameter was provided

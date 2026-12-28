@@ -184,6 +184,7 @@ def construire_parseur() -> argparse.ArgumentParser:
     parser.add_argument("--interactive", action="store_true", help="Starts the interactive session.")
     parser.add_argument("--verbose", action="store_true", help="Detailed logging (DEBUG): engine commands, full tracebacks.")
     parser.add_argument("--check", action="store_true", help="Checks the presence of the executables and models.")
+    parser.add_argument("--doctor", action="store_true", help="Runs a full post-upgrade diagnostic (< 1 min: versions, paths, MPFB assets, models).")
     parser.add_argument("--list-workflows", action="store_true", help="Shows the list of available workflows.")
     parser.add_argument("--list-loras", action="store_true", help="Shows the list of installed LoRAs.")
     parser.add_argument("--list-upscalers", action="store_true", help="Shows the list of installed upscaling models.")
