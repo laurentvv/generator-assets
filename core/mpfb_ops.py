@@ -74,6 +74,34 @@ def enregistrer_asset_dans_pack_mpfb(
         return False
 
 
+def blender_force_opaque_materials_snippet() -> str:
+    """Blender snippet forcing opaque glTF export (`alphaMode=OPAQUE`) on non-transparent materials.
+
+    MPFB `GAMEENGINE` materials wire diffuse alpha into `Principled BSDF.Alpha`,
+    which causes Blender's glTF exporter to emit `alphaMode: "BLEND"` on skin,
+    clothing, teeth, tongue and eyeballs — breaking depth sorting in Godot/EEVEE.
+    Materials explicitly named for transparency (eyelashes, cornea, glass, etc.)
+    are preserved untouched.
+    """
+    return (
+        '_TRANSPARENT_HINTS = ("eyelash", "lash", "cornea", "tear", "glass", "transparent")\n'
+        'for _mat in bpy.data.materials:\n'
+        '    if not _mat or not _mat.use_nodes or not _mat.node_tree:\n'
+        '        continue\n'
+        '    if any(_h in _mat.name.lower() for _h in _TRANSPARENT_HINTS):\n'
+        '        continue\n'
+        '    _bsdf = next((_n for _n in _mat.node_tree.nodes if _n.type == "BSDF_PRINCIPLED"), None)\n'
+        '    if _bsdf and "Alpha" in _bsdf.inputs:\n'
+        '        for _lnk in list(_bsdf.inputs["Alpha"].links):\n'
+        '            _mat.node_tree.links.remove(_lnk)\n'
+        '        _bsdf.inputs["Alpha"].default_value = 1.0\n'
+        '    if hasattr(_mat, "blend_method"):\n'
+        '        _mat.blend_method = "OPAQUE"\n'
+        '    if hasattr(_mat, "surface_render_method"):\n'
+        '        _mat.surface_render_method = "DITHERED"\n'
+    )
+
+
 def verifier_mpfb_disponible() -> bool:
     """Checks whether Blender and the MPFB extension are reachable."""
     blender_bin = trouver_blender()
@@ -508,6 +536,7 @@ bpy.context.scene.render.resolution_y = 1024
 bpy.context.scene.render.film_transparent = True
 
 os.makedirs(os.path.dirname(r"{output_blend_esc}"), exist_ok=True)
+bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=r"{output_blend_esc}")
 print("BLEND_SAVED_SUCCESS")
 
@@ -1296,8 +1325,11 @@ for o in bpy.data.objects:
 
 # 5. .blend and .glb export
 out_blend = r"{out_blend_esc}"
+bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=out_blend)
 print("BLEND_SAVED_SUCCESS")
+
+{blender_force_opaque_materials_snippet()}
 
 out_glb = r"{out_glb_esc}"
 if out_glb:
