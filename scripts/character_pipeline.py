@@ -162,7 +162,7 @@ castShadows True
 receiveShadows True
 
 diffuseTexture {nom_personnage}_diffuse.png
-normalTexture {nom_personnage}_normal.png
+normalmapTexture {nom_personnage}_normal.png
 sssEnabled True
 sssRScale 4.8
 sssGScale 2.1
