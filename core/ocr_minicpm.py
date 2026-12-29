@@ -18,6 +18,9 @@ Pipeline USER VALIDATED 2026-10-28 — MEMORY_BANK §1.49.
 
 import base64
 import json
+import random
+import time
+import urllib.error
 import urllib.request
 from typing import Any, Dict, List
 
@@ -31,13 +34,24 @@ from core.local_server import image_mime, start_llama_server, stop_server
 CONSIGNE_DEFAUT = "Transcribe all text in this image exactly, preserving layout."
 _DELAI_SANTE_S = 90.0
 _DELAI_PAGE_S = 240.0
+# Bounded retry for transient failures (empty `content`, 5xx, transport) — ported
+# from YUZU Creator Studio's StreamFailed triage (h3-creator-studio llm.py):
+# llama-server occasionally returns an empty content line, and one such page used
+# to kill the whole OCR batch. Backoff is jittered to avoid synchronized retries.
+_PAGE_ATTEMPTS = 3
+_BACKOFF_BASE_S = 2.0
 _EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 
 
 def _transcrire_page(
     image: str, consigne: str, port: int, delai_s: float
 ) -> Dict[str, Any]:
-    """OCR of one image through /v1/chat/completions (reasoning off)."""
+    """OCR of one image through /v1/chat/completions (reasoning off).
+
+    Retries transient failures with jittered backoff (empty `content`, HTTP
+    5xx, transport errors). HTTP 4xx is NOT retried — the same request would
+    fail again (a too-long context lives there).
+    """
     with open(image, "rb") as handle:
         donnees = base64.b64encode(handle.read()).decode()
     requete = {
@@ -62,22 +76,39 @@ def _transcrire_page(
         data=json.dumps(requete).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(appel, timeout=delai_s) as reponse:
-        corps = json.loads(reponse.read())
-    message = corps["choices"][0]["message"]
-    texte = (message.get("content") or "").strip()
-    if not texte:
-        raise RuntimeError(
-            "Empty OCR output: reasoning_effort was not honored (server too old?) "
-            f"or the image contains no text ({image})."
-        )
-    minutages = corps.get("timings", {})
-    return {
-        "image": image,
-        "texte": texte,
-        "encodage_s": minutages.get("prompt_ms", 0) / 1000.0,
-        "generation_s": minutages.get("predicted_ms", 0) / 1000.0,
-    }
+    erreur: Exception = RuntimeError("unreachable")
+    for tentative in range(1, _PAGE_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(appel, timeout=delai_s) as reponse:
+                corps = json.loads(reponse.read())
+            message = corps["choices"][0]["message"]
+            texte = (message.get("content") or "").strip()
+            if texte:
+                minutages = corps.get("timings", {})
+                return {
+                    "image": image,
+                    "texte": texte,
+                    "encodage_s": minutages.get("prompt_ms", 0) / 1000.0,
+                    "generation_s": minutages.get("predicted_ms", 0) / 1000.0,
+                }
+            erreur = RuntimeError(
+                f"Empty OCR output (attempt {tentative}/{_PAGE_ATTEMPTS}): "
+                "reasoning_effort was not honored (server too old?) or the image "
+                f"contains no text ({image})."
+            )
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500:
+                raise RuntimeError(
+                    f"OCR request rejected (HTTP {exc.code} {exc.reason}): {image}."
+                ) from exc
+            erreur = exc  # 5xx = server-side transient, retried below
+        except (urllib.error.URLError, TimeoutError) as exc:
+            erreur = exc
+            if tentative == _PAGE_ATTEMPTS:
+                raise RuntimeError(f"OCR server unreachable after {_PAGE_ATTEMPTS} attempts: {exc}") from exc
+        if tentative < _PAGE_ATTEMPTS:
+            time.sleep(_BACKOFF_BASE_S * tentative * random.uniform(0.5, 1.5))
+    raise erreur
 
 
 def executer_ocr(
