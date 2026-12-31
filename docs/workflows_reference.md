@@ -735,6 +735,25 @@ This workflow turns a 2D portrait into a complete 3D character for Godot 4 and B
   uv run python main.py -w sfx --sfx-engine kit "success notification chime" -o success_chime
   ```
 
+#### 4.1b. `sfx_track` — Multi-Event SFX Track from the Wyzowl SFX Kit (Placement Methodology)
+* **Process**:
+  1. Takes an event list (JSON file or inline) where every event names a kit sound (`sound` = exact id, or `search` = free-text query with optional `category` filter), its `moment` on the timeline, an optional `span` (rate-fit the sound to the moment's length) and an optional `gain_db` (extra gain on top of the ducking).
+  2. Places every sound with the kit's methodology (pepites 2026-12-31): `start = moment − sync.at`, rate = `span_seconds ÷ span` clamped to `adapt.rate` (applied by resampling — pitch moves with speed), head trim + 15 ms fade-in for events placed before t=0, `under_voiceover_db` ducking wherever the body overlaps the voiceover window (`--voiceover 'start-end'`).
+  3. Mixes everything into ONE mono 44.1 kHz track (numpy, no model); the final peak is kept ≤ 0.9 with a uniform safety gain (relative kit levels preserved). Optional `--voix-file` mixes the voiceover WAV as-is from t=0.
+* **Inputs**: `--events` (JSON file path or inline list), `--voiceover` ('start-end' seconds window), `--voix-file` (optional voiceover audio), `--duration` (optional total length; default = last event end + 0.5 s).
+* **Outputs**: `_sfx_track.wav`, `_sfx_track.ogg`, `_sfx_track.kit_track.json` sidecar (events + per-event placement + window + safety gain + kit licence/credit — audit and re-render ready).
+* **Example** (the kit GUIDE's worked example: 6-second app demo, voiceover 0.5–5.0 s):
+  ```bash
+  uv run python main.py -w sfx_track --events events_guide.json --voiceover "0.5-5.0" -o demo_track
+  # events_guide.json:
+  # [{"sound": "whoosh-medium-soft", "moment": 1.05},
+  #  {"sound": "impact-light-firm", "moment": 1.3},
+  #  {"sound": "notification-message-in-soft", "moment": 2.3},
+  #  {"sound": "data-countup-medium", "moment": 3.3, "span": 1.2},
+  #  {"sound": "data-number-land", "moment": 4.5},
+  #  {"sound": "notification-success-soft", "moment": 5.5}]
+  ```
+
 #### 4.2. `audio_ambience` — Procedural Seamless Looping Ambient Soundscapes
 * **Process**:
   1. Accepts an environmental theme (`dungeon`, `forest`, `storm`, `space`, `tavern`, `campfire`).

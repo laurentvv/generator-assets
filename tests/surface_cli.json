@@ -687,6 +687,17 @@
  ],
  [
   [
+   "--events"
+  ],
+  "events",
+  "_StoreAction",
+  "None",
+  null,
+  null,
+  null
+ ],
+ [
+  [
    "--exposition"
   ],
   "exposition",
@@ -3394,6 +3405,17 @@
  ],
  [
   [
+   "--voiceover"
+  ],
+  "voiceover",
+  "_StoreAction",
+  "None",
+  null,
+  null,
+  null
+ ],
+ [
+  [
    "--voile"
   ],
   "voile",
@@ -3402,6 +3424,17 @@
   null,
   null,
   "float"
+ ],
+ [
+  [
+   "--voix-file"
+  ],
+  "voix_file",
+  "_StoreAction",
+  "None",
+  null,
+  null,
+  null
  ],
  [
   [

@@ -44,7 +44,7 @@ class SFXWorkflow(BaseWorkflow):
     # it lives here, first user workflow of the family in the registry.
     PARAMETRES = [
         dict(flags=("--duration",), type=float, default=None,
-             help="Duration in seconds (sfx, audio_ambience, music_bg, chanson, musique_adn/essence; default: workflow-specific — 1.5 sfx, 8.0 ambience, 12.0 music_bg, 180.0 chanson, 60.0 musique_adn, 30.0 musique_essence)."),
+             help="Duration in seconds (sfx, sfx_track, audio_ambience, music_bg, chanson, musique_adn/essence; default: workflow-specific — 1.5 sfx, auto sfx_track, 8.0 ambience, 12.0 music_bg, 180.0 chanson, 60.0 musique_adn, 30.0 musique_essence)."),
         dict(flags=("--sfx-engine",), dest="sfx_engine", choices=["ia", "procedural", "kit"], default="ia",
              help="Engine of the sfx workflow: ia = Stable Audio 3 Small SFX via audio.cpp (validated 2026-09-09, peak normalization included, free EN prompt) | procedural = numpy synthesis (frozen types sword/coin/explosion…) | kit = Wyzowl SFX Kit curated CC0 library (instant, deterministic, loudness-matched; placement sidecar exported)."),
         dict(flags=("--sfx-kit-id",), dest="sfx_kit_id", default=None,

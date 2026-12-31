@@ -129,7 +129,7 @@ Isolate game items with zero white halos, quantize to classic retro palettes, an
 <span id="workflow-hub"></span>
 ## 📦 Workflow Catalog by Domain
 
-The engine ships **83 autonomous workflows**. Every workflow accepts natural language, enforces strict VRAM constraints, and outputs production assets:
+The engine ships **84 autonomous workflows**. Every workflow accepts natural language, enforces strict VRAM constraints, and outputs production assets:
 
 ```bash
 uv run python main.py -w <workflow_name> [options]
@@ -186,6 +186,7 @@ uv run python main.py -w <workflow_name> [options]
 | **`sous_titres`** | Word-timestamped subtitles (Qwen3-ForcedAligner Vulkan: `align` = exact transcript short clip, `asr` = long audio via Qwen3-ASR + Silero VAD) | `uv run python main.py -w sous_titres --audio narration.wav -p "Le transcript exact."` | [Specs](docs/workflows_reference.md#427-sous_titres--word-timestamped-subtitles-qwen3-forcedaligner-06b-audiocpp-vulkan) |
 | **`retrait_voix`** | Vocal removal & stem separation: `htdemucs` (4 stems), `mel_roformer`/`bs_roformer` (SOTA 2-stem, `--apollo`), `sam` | `uv run python main.py -w retrait_voix -i track.mp3 --sep-engine mel_roformer --apollo` | [Specs](docs/workflows_reference.md#412-retrait_voix--vocal-removal--stem-separation-htdemucs-gguf-vulkan) |
 | **`sfx`** | AI sound effect generation (Stable Audio 3, supports `--ref-lib` `web-assets` reference), procedural waveform synthesis, or curated CC0 SFX Kit (`--sfx-engine kit` + placement sidecar) | `uv run python main.py -w sfx "heavy sword slash metal impact" --duration 1.2` | [Specs](docs/workflows_reference.md#41-sfx--ai--procedural-sound-effects-synthesis) |
+| **`sfx_track`** | Multi-event SFX track from the CC0 SFX Kit: sync-point placement (`start = moment − sync.at`), rate fitting, voiceover ducking, numpy mixdown | `uv run python main.py -w sfx_track --events events.json --voiceover "0.5-5.0"` | [Specs](docs/workflows_reference.md#41b-sfx_track--multi-event-sfx-track-from-the-wyzowl-sfx-kit-placement-methodology) |
 | **`audio_ambience`**| Procedural seamless ambient soundscapes (dungeon, forest, storm) + Godot bus | `uv run python main.py -w audio_ambience "dark subterranean dungeon"` | [Specs](docs/workflows_reference.md#42-audio_ambience--procedural-seamless-looping-ambient-soundscapes) |
 | **`beat_sync`** | Local beat/tempo analysis of a music file (numpy rms engine, no PyTorch) + beat-aligned cut/schedule plan | `uv run python main.py -w beat_sync -i music.mp3 --bpm 120` | [Specs](docs/workflows_reference.md#425-beat_sync--local-beat-analysis--beat-aligned-cut-plan-rms-engine-no-pytorch) |
 

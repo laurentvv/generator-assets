@@ -48,7 +48,7 @@ WORKFLOW_FAMILY = {
     "lfm3_tts": "voice", "indextts25_tts": "voice", "sous_titres": "voice",
     "music_bg": "music", "chanson": "music", "musique_adn": "music",
     "musique_essence": "music", "musique_ace_music": "music", "acestep_cover": "music", "audio_repaint": "music",
-    "retrait_voix": "music", "sfx": "music", "audio_ambience": "music", "beat_sync": "music",
+    "retrait_voix": "music", "sfx": "music", "sfx_track": "music", "audio_ambience": "music", "beat_sync": "music",
     "alpha_qa": "images", "icon_lottie": "images",
     "upscale": "utils", "batch": "utils",
 }
@@ -254,6 +254,7 @@ WORKFLOW_META = {
     },
     "retrait_voix": {"primary": ["sep_engine", "apollo", "music_backend"], "estimate": "≈1–5 min"},
     "sfx": {"primary": ["sfx_engine", "duration"], "estimate": "ia ≈1 min · procedural seconds"},
+    "sfx_track": {"primary": ["events", "voiceover"], "estimate": "seconds (numpy mixdown, no model)"},
     "audio_ambience": {"primary": ["ambience_type", "duration"], "estimate": "seconds (CPU)", "heavy": False},
     "upscale": {"primary": ["factor", "upscale_mode", "vsr_temporal_chunk_size"], "estimate": "≈1–4 min (image) · multi-min (SeedVR2 video)"},
     "batch": {"primary": ["file", "continue_on_error"], "estimate": "depends on recipe"},
@@ -309,7 +310,7 @@ FAMILY_WARNINGS = {
 # Rough default durations used for the queue ETA badge (seconds, turbo-ish).
 ESTIMATE_SECONDS = {
     "pixelart": 5, "flowmap": 5, "voxel3d": 10, "rembg": 15, "audio_ambience": 10,
-    "anim_loop": 20, "rife_interp": 60, "sfx": 60, "tts_dialogue": 60,
+    "anim_loop": 20, "rife_interp": 60, "sfx": 60, "sfx_track": 10, "tts_dialogue": 60,
     "voix_off": 90, "voix_perso": 90, "voix_robot": 60, "voix_conversion": 90,
     "lfm3_tts": 15, "indextts25_tts": 60, "sous_titres": 30,
     "alpha_qa": 5, "beat_sync": 5, "carte_fin": 10, "classeur_donnees": 5,

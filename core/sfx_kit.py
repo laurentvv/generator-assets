@@ -35,10 +35,21 @@ import json
 import os
 import re
 
+import numpy as np
+
+from core.music_ai import charger_audio, ressampler
+
 # Env override, same pattern as the web-assets DB path in core/config.py.
 SFX_KIT_DIR = os.getenv("SFX_KIT_DIR", os.path.join("C:\\Modeles_LLM", "sfx-kit-wyzowl"))
 
 _KIT_CACHE = {}
+
+# The kit files start and end on silence; only a cut into the sound body
+# needs a fade to avoid a click (kit guide: 10-30 ms on a trimmed start).
+FADE_TRIM_S = 0.015
+# Track peak ceiling (same convention as the sfx workflow, 0.9 float peak).
+PIC_CIBLE_PISTE = 0.9
+SR_PISTE = 44100
 
 
 def load_kit(kit_dir=None) -> dict:
@@ -212,4 +223,98 @@ def kit_sidecar(record: dict, kit_dir=None) -> dict:
         },
         "sound": {k: record.get(k) for k in champ if record.get(k) is not None},
         "sha256_verified": record.get("sha256_match"),
+    }
+
+
+def _charger_mono(abs_path: str, sr: int = SR_PISTE) -> np.ndarray:
+    """Loads an audio file as mono float64 at the track's sample rate."""
+    audio, sr_in = charger_audio(abs_path)
+    audio, _ = ressampler(audio, sr_in, sr)
+    return audio.mean(axis=1) if audio.ndim > 1 else audio.astype(np.float64)
+
+
+def _apply_rate(mono: np.ndarray, rate: float) -> np.ndarray:
+    """Changes the playback rate by resampling (the kit's own model: pitch
+    moves with speed, and every time divides by the rate)."""
+    if rate == 1.0 or len(mono) == 0:
+        return mono
+    nouvelle_longueur = max(1, int(round(len(mono) / rate)))
+    idx = np.linspace(0.0, len(mono) - 1, nouvelle_longueur)
+    return np.interp(idx, np.arange(len(mono)), mono)
+
+
+def resoudre_evenement(event: dict, kit_dir=None) -> tuple:
+    """Resolves one track event to a verified kit record.
+
+    ``sound`` (exact kit id) or ``search`` (free text, top hit, optional
+    ``category`` filter) — the resolved record always comes from get_sound
+    (abs_path + sha256 verified).
+    """
+    if event.get("sound"):
+        return get_sound(event["sound"], kit_dir)
+    if event.get("search"):
+        hits = search_sounds(event["search"], category=event.get("category"), limit=1, kit_dir=kit_dir)
+        if not hits:
+            raise ValueError(f"No SFX Kit sound matches search '{event['search']}'")
+        return get_sound(hits[0][1]["id"], kit_dir)
+    raise ValueError("Track event needs 'sound' (exact kit id) or 'search' (free-text query).")
+
+
+def render_track(events, sr=SR_PISTE, voiceover=None, total_s=None, kit_dir=None) -> dict:
+    """Renders a multi-event SFX track from kit sounds (mono mixdown).
+
+    Each event: ``sound`` (kit id) or ``search`` (+ optional ``category``),
+    ``moment`` (seconds on the timeline), optional ``span`` (fits the moment
+    via rate), optional ``gain_db`` (extra gain on top of the ducking).
+    Every sound is placed with compute_placement (start = moment − sync.at,
+    ducking at the voiceover overlap), the rate is applied by resampling,
+    a trimmed head gets FADE_TRIM_S of fade-in, and the final peak is kept
+    ≤ PIC_CIBLE_PISTE with a uniform safety gain (relative kit levels
+    preserved). Returns audio (float64 mono), sr, placements, safety_gain_db
+    and total_s.
+    """
+    resolus = []
+    for i, event in enumerate(events):
+        record = resoudre_evenement(event, kit_dir)
+        placement = compute_placement(
+            record, moment_s=event.get("moment", 0.0), span_s=event.get("span"), voiceover=voiceover
+        )
+        resolus.append((record, placement, float(event.get("gain_db") or 0.0)))
+
+    if total_s is None:
+        fins = [p["start_s"] + r["duration"] / p["rate"] for r, p, _ in resolus]
+        if voiceover:
+            fins.append(voiceover[1])
+        total_s = round(max(fins, default=1.0) + 0.5, 3)
+    total_s = float(total_s)
+    tampon = np.zeros(int(round(total_s * sr)), dtype=np.float64)
+
+    placements = []
+    for record, placement, extra in resolus:
+        audio = _apply_rate(_charger_mono(record["abs_path"], sr), placement["rate"])
+        if placement["trim_head_s"] > 0:
+            coupe = int(round(placement["trim_head_s"] * sr))
+            audio = audio[min(coupe, len(audio)):]
+            fondu = int(round(FADE_TRIM_S * sr))
+            if fondu > 0 and len(audio) > fondu:
+                audio = audio.copy()
+                audio[:fondu] *= np.linspace(0.0, 1.0, fondu)
+        gain = 10.0 ** ((placement["gain_db"] + extra) / 20.0)
+        i0 = int(round(placement["start_s"] * sr))
+        if i0 < len(tampon):
+            i1 = min(len(tampon), i0 + len(audio))
+            tampon[i0:i1] += audio[: i1 - i0] * gain
+        placements.append(dict(placement, extra_gain_db=extra, clipped=bool(i0 + len(audio) > len(tampon))))
+
+    pic = float(np.max(np.abs(tampon))) if tampon.size else 0.0
+    safety_gain_db = 0.0
+    if pic > PIC_CIBLE_PISTE:
+        safety_gain_db = round(20.0 * np.log10(PIC_CIBLE_PISTE / pic), 2)
+        tampon *= 10.0 ** (safety_gain_db / 20.0)
+    return {
+        "audio": tampon,
+        "sr": sr,
+        "placements": placements,
+        "safety_gain_db": safety_gain_db,
+        "total_s": total_s,
     }

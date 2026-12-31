@@ -1174,8 +1174,13 @@ _WORKFLOW_LICENCE_MAP: dict[str, tuple[str, str, Optional[str]]] = {
     ),
     "sfx": (
         LICENCE_CONDITIONNELLE,
-        "Stability AI Community License (Stable Audio Open; procedural engine = MIT)",
+        "Stability AI Community License (Stable Audio Open; procedural engine = MIT; kit engine = CC0)",
         "Use --sfx-engine procedural or curated CC0/commercial packs in web-assets",
+    ),
+    "sfx_track": (
+        LICENCE_COMMERCIAL,
+        "CC0-1.0 (Wyzowl SFX Kit — code-synthesised sounds, no model weights, no credit required)",
+        None,
     ),
     "audio_ambience": (
         LICENCE_CONDITIONNELLE,
