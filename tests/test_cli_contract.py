@@ -305,7 +305,7 @@ def test_famille_audio_migree_en_declarations():
     (--duration → sfx, --moteur/--variante/--music-backend… →
     music_bg). Surface frozen by test_surface_cli_gelee."""
     from workflows import music_bg, sfx, tts_dialogue, voix_robot
-    assert len(sfx.SFXWorkflow.PARAMETRES) == 2          # --duration + --sfx-engine
+    assert len(sfx.SFXWorkflow.PARAMETRES) == 3          # --duration + --sfx-engine + --sfx-kit-id
     assert len(music_bg.MusicBgWorkflow.PARAMETRES) == 11
     assert len(voix_robot.VoixRobotWorkflow.PARAMETRES) == 5
     assert len(tts_dialogue.TTSDialogueWorkflow.PARAMETRES) == 1  # --pitch

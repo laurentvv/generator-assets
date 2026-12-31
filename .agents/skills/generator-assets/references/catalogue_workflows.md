@@ -96,7 +96,7 @@ Available LoRAs: `-l "game_icon_diablo_style:0.8"` (auto-switches to SDXL Jugger
 
 | Workflow | Use | Key inputs | Outputs |
 | :--- | :--- | :--- | :--- |
-| `sfx` | AI/procedural sound effects (supports `--ref-lib` audio reference from `web-assets`) | `prompt` (EN), `--ref-lib`, effect type | `_sfx.wav`, `_sfx.ogg` |
+| `sfx` | AI/procedural sound effects (supports `--ref-lib` audio reference from `web-assets`); CC0 curated library via `--sfx-engine kit` (Wyzowl SFX Kit, `--sfx-kit-id` or prompt search, sync-point placement sidecar) | `prompt` (EN), `--ref-lib`, `--sfx-engine`, `--sfx-kit-id`, effect type | `_sfx.wav`, `_sfx.ogg`, `_sfx.kit.json` (engine kit) |
 | `audio_ambience` | Seamless loopable ambiances | `prompt` (EN) | `_ambience.wav` |
 | `music_bg` | **Music bed loops** (ACE-Step 1.5 default, or Music3): perfect loop + −30 LUFS bed + ducking recipe | `prompt` (EN), `--duration` (12 s), `--candidats` (3), `--force-bpm`/`--tonalite`, `--variante` (turbo/xl-turbo/xl-sft), `--moteur music3`, `--lufs` | `candidats/`, `<name>_bed.wav` (−30 LUFS), `.ogg`, `ECOUTE_cand<N>_boucle_x3.mp3`, `recette_mixage_voix.txt` |
 | `chanson` | Complete song WITH lyrics (`ACE-Step xl-turbo`; Wave 1 ASR verdict: `VocalRender-Pro` is `zh`-only → keep FR/EN on ACE-Step) | lyrics (text or `.txt`, `[Verse]`… tags), `--style-musique` (EN), `--duration`, `--langue` (fr) | `.wav` + `.mp3` |

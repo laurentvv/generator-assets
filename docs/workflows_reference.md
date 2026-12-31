@@ -711,10 +711,11 @@ This workflow turns a 2D portrait into a complete 3D character for Godot 4 and B
   1. Accepts a sound effect description — free English prompt for the AI engine (`heavy rain on window glass, distant thunder rumble`), or a fixed category for the procedural engine (`sword_slash`, `magic_potion`, `explosion`, `coin_pickup`, `spell_cast`).
   2. **AI engine (default, validated 2026-09-09)**: Stable Audio 3 Small SFX via audio.cpp (Vulkan, RTF ~0.2 — fastest audio engine on this machine), 44.1 kHz stereo. Name the *content* of the sound ("dense patter with natural splashes"), not the ambience ("distant thunder rumble" yields a bass-heavy muffled texture). Structural edge fades are auto-trimmed, and level treatment adapts: transient SFX are peak-normalized to −0.9 dBFS; low-loudness textures (< −20 LUFS) get linear gain to −16 LUFS with a peak ceiling limiter that leaves the texture untouched.
   3. **Procedural engine** (`--sfx-engine procedural`): multi-oscillator audio waveforms (sine, saw, noise bursts, resonant low-pass filter sweeps, pitch envelopes), 44.1 kHz 16-bit PCM, dynamic range compression and smooth attack/release envelopes.
-  4. Exports both lossless WAV (PCM 16-bit) and compressed OGG Vorbis (via ffmpeg) formats optimized for Godot's `AudioStreamPlayer`.
-* **Inputs**: `prompt` (sound description or category), `--ref-lib <query>` (resolves & normalizes a curated non-NO_AI audio SFX directly from `C:\GIT\web-assets`), `--duration` (in seconds), `--seed`, `--sfx-engine` (`ia` default | `procedural`).
-* **Engines**: Stable Audio 3 Small SFX GGUF (audio.cpp, `core/sfx_ia.py`) | NumPy synthesizer (legacy).
-* **Outputs**: `_sfx.wav`, `_sfx.ogg`.
+  4. **Kit engine** (`--sfx-engine kit`, pepites 2026-12-31): Wyzowl SFX Kit — 320 curated CC0 synthesised sounds (48 kHz/24-bit, loudness-matched, sha256-verified) vendored at `C:\Modeles_LLM\sfx-kit-wyzowl` (`SFX_KIT_DIR` override). Resolve by exact id (`--sfx-kit-id data-countup-medium`) or search from the prompt (kit's `use_for`/tags). Exports a `.kit.json` sidecar carrying the kit's placement metadata: sync point (`start = moment − sync.at`), sync kind, timing envelope, `under_voiceover_db` ducking, rate-fit bounds (`span_seconds`/`fits_seconds` + `adapt.rate`), `pairs_with`, licence/credit. Placement computation: `core/sfx_kit.py:compute_placement` (validated against the kit's own worked example, 5/5 values exact).
+  5. Exports both lossless WAV (PCM 16-bit) and compressed OGG Vorbis (via ffmpeg) formats optimized for Godot's `AudioStreamPlayer`.
+* **Inputs**: `prompt` (sound description or category), `--ref-lib <query>` (resolves & normalizes a curated non-NO_AI audio SFX directly from `C:\GIT\web-assets`), `--duration` (in seconds), `--seed`, `--sfx-engine` (`ia` default | `procedural` | `kit`), `--sfx-kit-id` (exact kit sound id).
+* **Engines**: Stable Audio 3 Small SFX GGUF (audio.cpp, `core/sfx_ia.py`) | NumPy synthesizer (legacy) | Wyzowl SFX Kit CC0 library (`core/sfx_kit.py`).
+* **Outputs**: `_sfx.wav`, `_sfx.ogg` (+ `_sfx.kit.json` sidecar for engine `kit`).
 
 ##### 🖼️ Waveforms & Procedural Synthesis (`_sfx.wav` / `_sfx.ogg`)
 | Multi-Oscillator Procedural Synthesis (Healing Potion) |
@@ -728,6 +729,10 @@ This workflow turns a 2D portrait into a complete 3D character for Godot 4 and B
   uv run python main.py -w sfx "heavy sword slash metal impact" --duration 1.2 -o sword_strike
   # Legacy procedural synthesis:
   uv run python main.py -w sfx sword_slash --duration 1.2 --sfx-engine procedural -o sword_strike
+  # Curated CC0 kit sound (exact id, .kit.json placement sidecar exported):
+  uv run python main.py -w sfx --sfx-engine kit --sfx-kit-id data-countup-medium -o countup_land
+  # Curated CC0 kit sound (prompt used as free-text search over use_for/tags):
+  uv run python main.py -w sfx --sfx-engine kit "success notification chime" -o success_chime
   ```
 
 #### 4.2. `audio_ambience` — Procedural Seamless Looping Ambient Soundscapes

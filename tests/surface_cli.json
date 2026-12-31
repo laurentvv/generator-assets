@@ -2642,8 +2642,20 @@
   "'ia'",
   [
    "ia",
+   "kit",
    "procedural"
   ],
+  null,
+  null
+ ],
+ [
+  [
+   "--sfx-kit-id"
+  ],
+  "sfx_kit_id",
+  "_StoreAction",
+  "None",
+  null,
   null,
   null
  ],

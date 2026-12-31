@@ -176,7 +176,7 @@ work.
 | Audio super-resolution → 48 kHz (16k voice / 24k music) | `audio_upscale` | `-w audio_upscale -i voice_16k.wav --upsr-variante speech` |
 | Audio restoration — speech repair (`RE-USE` OpenMDW) or 44.1 kHz music (`--restore-engine apollo`, `-1 dBTP` guard, MIT) | `audio_restaure` | `-w audio_restaure -i track.wav --restore-engine apollo` |
 | Emotional character voice + Godot lip-sync | `tts_dialogue` | `-w tts_dialogue --texte "..." --emotion angry` |
-| SFX sound effect (procedural or AI; optional `--ref-lib` `web-assets` sample) | `sfx` | `-w sfx "sword swing whoosh"` |
+| SFX sound effect (procedural or AI; optional `--ref-lib` `web-assets` sample; CC0 curated kit: `--sfx-engine kit` + `--sfx-kit-id` or prompt search, placement `.kit.json` sidecar) | `sfx` | `-w sfx "sword swing whoosh"` · `-w sfx --sfx-engine kit --sfx-kit-id data-countup-medium` |
 | Seamless loopable sound ambiance | `audio_ambience` | `-w audio_ambience "forest night, wind"` |
 
 **Validated audio recipes**: `music_bg` → `[Instrumental]` (no vocals) for instrumental beds; the
