@@ -85,7 +85,7 @@ class SFXWorkflow(BaseWorkflow):
             duree = round(len(audio_data) / float(sr), 3)
             engine = "web_assets"
         elif engine == "kit":
-            from core.sfx_kit import get_sound, kit_sidecar, search_sounds
+            from core.sfx_kit import get_sound, search_sounds
 
             kit_record = None
             if params.get("sfx_kit_id"):
