@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- TEMPLATE page VALIDATION 3D (companion du template page_validation.html, pattern validé 12-09/12-11,
+     MEMORY_BANK §1.77). Ajout /pepites 2027-01-01 porté de toyxyz/Anime-Character-AI-Guide (MIT) :
+     le user tourne LUI-MÊME le GLB produit (tous les angles, QA-6 "check from multiple angles") avant
+     de voter, en complément des rendus fixes de la page classique — pas de remplacement du rendu réel.
+     100 % hors-ligne : parse GLB local (file picker / drag-drop, AUCUN upload), rendu canvas 2D
+     (painter's algorithm, flat shading, double-face volontaire pour voir les ouvertures).
+     Adapter UNIQUEMENT : TITLE, la bande note-band, les cartes verdict (mêmes règles que
+     page_validation.html : data-id/data-v, note_ inputs, #recap, #copybtn + copyRecap() DOUBLE
+     fallback clipboard — ne pas retirer). Vérifier TOUJOURS par clics réels dans le navigateur. -->
+<title>VALIDATION 3D — [OBJET TEST] — [DATE]</title>
+<style>
+  body { font-family: Segoe UI, sans-serif; background: #12141a; color: #dfe3ee; max-width: 900px; margin: 2em auto; padding: 0 1em; }
+  h1 { font-size: 1.3em; } h2 { font-size: 1.1em; border-bottom: 1px solid #3a4050; padding-bottom: .3em; }
+  .card { background: #1b1f2a; border: 1px solid #3a4050; border-radius: 8px; padding: 1em 1.2em; margin: 1em 0; }
+  .tag { display: inline-block; padding: .1em .6em; border-radius: 4px; font-size: .85em; font-weight: 600; }
+  .ok { background: #1d3b25; color: #7fd989; }
+  .wait { background: #3b341d; color: #e0c98a; }
+  code, .mono { font-family: Consolas, monospace; font-size: .9em; color: #9fb4d8; }
+  .small { color: #8b93a6; font-size: .88em; }
+  .vbtn { background:#1a1f29; color:#c9d4e4; border:1px solid #2a2f3a; border-radius:5px; padding:4px 12px; font-size:13px; margin:2px 6px 2px 0; cursor:pointer; }
+  .vbtn.on[data-v="VALIDÉ"] { background:#12351f; color:#7ddf9a; border-color:#1e5a35; }
+  .vbtn.on[data-v="NON VALIDÉ"] { background:#4a1d24; color:#ff9aa5; border-color:#7a3040; }
+  .vbtn.on[data-v="À REVOIR"] { background:#463a12; color:#ffd479; border-color:#6b5a1e; }
+  input[type=text] { background:#1a1f29; color:#d8dce3; border:1px solid #2a2f3a; border-radius:4px; padding:4px 8px; font-size:12.5px; width:min(420px,90%); }
+  .note-band { background:#463a12; border:1px solid #6b5a1e; border-radius:10px; padding:12px 16px; margin:16px 0; font-size:13.5px; color:#ffd479; }
+  .recap { background:#12351f; border:1px solid #1e5a35; border-radius:10px; padding:12px 16px; font-size:13.5px; white-space:pre-wrap; }
+  /* --- viewer 3D --- */
+  #drop { border:2px dashed #3a4050; border-radius:10px; padding:14px; text-align:center; margin-top:10px; cursor:pointer; }
+  #drop.hover { border-color:#7fd989; background:#16211a; }
+  #viewwrap { position:relative; margin-top:10px; display:none; }
+  #gl { width:100%; height:420px; background:#0d0f14; border:1px solid #3a4050; border-radius:8px; touch-action:none; cursor:grab; display:block; }
+  #gl:active { cursor:grabbing; }
+  #hud { position:absolute; left:10px; top:10px; font-size:12px; color:#9fb4d8; background:rgba(13,15,20,.75); padding:4px 8px; border-radius:5px; pointer-events:none; }
+  #errs { color:#e08a8a; font-size:12.5px; white-space:pre-wrap; }
+  .vrow { margin:4px 0; }
+</style>
+</head>
+<body>
+<h1>VALIDATION 3D — [OBJET TEST]</h1>
+<div class="note-band">ℹ️ <b>Bilan machine</b> : [mesures clés + report.json des checks numériques].
+  <b>Attendu de toi</b> : charge le GLB ci-dessous, tourne-le sous tous les angles (clic-glisser = orbite,
+  molette = zoom, fil de fer = topology), puis donne ton verdict sur <b>la géométrie elle-même</b> —
+  en complément des rendus fixes déjà produits. → verdict reporté via le récap à copier.</div>
+
+<h2>1. Inspecteur 3D (le GLB réel produit) <span class="tag wait" id="statetag">en attente du fichier</span></h2>
+<div class="card">
+  <p class="small">Glisse-dépose le fichier <code>.glb</code> ici (ou clique pour choisir). Lecture 100 % locale, rien n'est envoyé nulle part.</p>
+  <div id="drop">📦 <b>Déposer le .glb ici</b> — ou cliquer pour parcourir…<input type="file" id="file" accept=".glb,model/gltf-binary" style="display:none"></div>
+  <div id="viewwrap">
+    <canvas id="gl" width="880" height="420"></canvas>
+    <div id="hud" class="mono">—</div>
+    <div class="vrow">
+      <button class="vbtn" id="spinbtn">⏸ Pause rotation</button>
+      <button class="vbtn" id="wirebtn">🕸 Fil de fer : non</button>
+      <button class="vbtn" id="resetbtn">↺ Recadrer</button>
+      <span class="small" id="hint">clic-glisser : orbite · molette : zoom · double-clic : recadrer</span>
+    </div>
+    <div id="errs"></div>
+  </div>
+  <p class="small">Stats parsées : <span id="stats" class="mono">—</span> · croiser avec le <code>report.json</code> des checks numériques (santé mesh).</p>
+</div>
+
+<h2>2. [Carte A — verdict géométrie] <span class="tag ok">[état machine]</span></h2>
+<div class="card">
+  <p>[Contexte : d'où vient le GLB (workflow/trellis.cpp), rendus fixes déjà validés, ce qu'il faut chasser :
+  faces inversées, interpenetrations, ouvertures non voulues, silhouettes sous tous les angles.]</p>
+  <p><b>Ton verdict :</b><br>
+    <button class="vbtn" data-id="ID_A" data-v="VALIDÉ">✅ Validé</button>
+    <button class="vbtn" data-id="ID_A" data-v="NON VALIDÉ">❌ Non validé</button>
+    <button class="vbtn" data-id="ID_A" data-v="À REVOIR">⚠️ À revoir</button>
+  </p>
+  <p><label class="small">Note (optionnel) :</label> <input type="text" id="note_ID_A" placeholder="[angle ou défaut observé]"></p>
+</div>
+
+<h2>3. [Carte B — décision GO éventuelle]</h2>
+<div class="card">
+  <p>[Ce que le GO débloque + ce qu'il coûte.]</p>
+  <p><b>Ta décision :</b><br>
+    <button class="vbtn" data-id="ID_B" data-v="GO">✅ GO</button>
+    <button class="vbtn" data-id="ID_B" data-v="PAS BESOIN">❌ Pas besoin</button>
+  </p>
+</div>
+
+<h2>Récapitulatif (copier-coller vers le chat)</h2>
+<div class="recap" id="recap">Aucun verdict pour l'instant.</div>
+<button class="vbtn" id="copybtn" style="margin-top:8px">📋 Copier le récapitulatif</button><span id="copydone" style="color:#7ddf9a;font-size:12px;margin-left:6px"></span>
+<textarea id="recapta" style="display:none"></textarea>
+
+<p class="small">Preuves : [chemins GLB + rendus] · docs : [référence MEMORY_BANK].</p>
+
+<script>
+"use strict";
+/* ================= verdict machinery (identique au template page_validation.html) ================= */
+const KEY = "validation3d_[slug]_[date_underscores]";
+const IDS = ["ID_A", "ID_B"];
+const LABELS = {
+  ID_A: "[Carte A — libellé recap une ligne]",
+  ID_B: "[Carte B — libellé recap une ligne]"
+};
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
+function setV(id, v) { const s = load(); s[id] = s[id] || {}; s[id].v = v; localStorage.setItem(KEY, JSON.stringify(s)); render(); }
+function saveNote(id) { const s = load(); s[id] = s[id] || {}; s[id].note = document.getElementById("note_" + id).value; localStorage.setItem(KEY, JSON.stringify(s)); render(); }
+document.querySelectorAll("input[id^=note_]").forEach(inp => {
+  inp.addEventListener("change", () => saveNote(inp.id.replace("note_", "")));
+});
+function recapLines(s) {
+  return IDS.filter(id => s[id] && s[id].v).map(id => "- " + LABELS[id] + " : " + s[id].v + (s[id].note ? " — note : " + s[id].note : ""));
+}
+function render() {
+  const s = load();
+  document.querySelectorAll("button.vbtn[data-id]").forEach(b => {
+    b.classList.toggle("on", (s[b.dataset.id] || {}).v === b.dataset.v);
+  });
+  IDS.forEach(id => {
+    const st = s[id] || {};
+    const inp = document.getElementById("note_" + id);
+    if (inp && st.note && inp.value !== st.note) inp.value = st.note;
+  });
+  const lines = recapLines(s);
+  document.getElementById("recap").textContent = lines.length ? lines.join("\n") : "Aucun verdict pour l'instant.";
+}
+function copyRecap() {
+  const txt = "Verdicts 3D [OBJET COURT] [DATE]\n" + (recapLines(load()).join("\n") || "(vide)");
+  const ta = document.getElementById("recapta");
+  ta.style.display = "block"; ta.value = txt; ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  ta.style.display = "none";
+  document.getElementById("copydone").textContent = "copié ✓ — colle-le dans le chat";
+}
+document.querySelectorAll("button.vbtn[data-id]").forEach(b => {
+  b.addEventListener("click", () => setV(b.dataset.id, b.dataset.v));
+});
+document.getElementById("copybtn").addEventListener("click", copyRecap);
+render();
+
+/* ================= GLB parser + software renderer =================
+   Ported pattern: toyxyz/Anime-Character-AI-Guide Face_Lab offline viewer
+   (local GLB parse, canvas 2D painter's algorithm, no deps, no network).
+   Double-sided by design: the QA checklist wants openings visible from inside. */
+const cv = document.getElementById("gl"), ctx = cv.getContext("2d");
+const hud = document.getElementById("hud"), errs = document.getElementById("errs");
+let parts = [];   // {pos: Float32Array, idx: Uint32Array, sx, sy, sz: per-frame projections}
+let tris = [];    // {p: part, a, b, c: vertex offsets into part.pos}
+let sphere = null, spin = true, wire = false;
+let yaw = 0.6, pitch = 0.35, dist = 3.0;
+
+function readAccessor(gltf, bin, accIdx) {
+  const acc = gltf.accessors[accIdx];
+  const bv = gltf.bufferViews[acc.bufferView];
+  const off = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+  const T = {
+    5120: ["Int16", 2], 5121: ["Uint8", 1], 5122: ["Int16", 2],
+    5123: ["Uint16", 2], 5125: ["Uint32", 4], 5126: ["Float32", 4]
+  };
+  if (!T[acc.componentType]) throw new Error("componentType " + acc.componentType + " non supporté");
+  const [name, size] = T[acc.componentType];
+  const ncomp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
+  const stride = bv.byteStride || ncomp * size;
+  const dv = new DataView(bin, off, acc.count * stride - (stride - ncomp * size));
+  const Arr = { Int16: Int16Array, Uint8: Uint8Array, Uint16: Uint16Array, Uint32: Uint32Array, Float32: Float32Array }[name];
+  const out = new Arr(acc.count * ncomp);
+  for (let i = 0; i < acc.count; i++)
+    for (let c = 0; c < ncomp; c++)
+      out[i * ncomp + c] = dv["get" + name]((i * stride + c * size), true);
+  return out;
+}
+
+function mul4(a, b) {
+  const o = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return o;
+}
+
+function xform(pos, mat) {
+  if (!mat) return pos;
+  const o = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    o[i]     = mat[0] * x + mat[4] * y + mat[8]  * z + mat[12];
+    o[i + 1] = mat[1] * x + mat[5] * y + mat[9]  * z + mat[13];
+    o[i + 2] = mat[2] * x + mat[6] * y + mat[10] * z + mat[14];
+  }
+  return o;
+}
+
+function loadGLB(buf, name) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546C67) throw new Error(name + ": pas un GLB (magic glTF manquant)");
+  const ver = dv.getUint32(4, true);
+  if (ver !== 2) throw new Error(name + ": glTF version " + ver + " non supportée (2 attendu)");
+  let off = 12, json = null, bin = null;
+  while (off + 8 <= buf.byteLength) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+    const body = new Uint8Array(buf, off + 8, len);
+    if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(body));
+    else if (type === 0x004E4942) bin = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength);
+    off += 8 + len;
+  }
+  if (!json || !bin) throw new Error(name + ": chunks JSON/BIN manquants");
+  let nV = 0, nT = 0;
+  const lo = [1e30, 1e30, 1e30], hi = [-1e30, -1e30, -1e30];
+  parts = []; tris = [];
+  const walk = (node, parent) => {
+    const mat = node.matrix ? (parent ? mul4(parent, node.matrix) : node.matrix.slice()) : (parent ? parent.slice() : null);
+    if (node.mesh !== undefined) {
+      for (const p of json.meshes[node.mesh].primitives) {
+        if (p.attributes.POSITION === undefined) continue;
+        const pos = xform(readAccessor(json, bin, p.attributes.POSITION), mat);
+        const idx = p.indices !== undefined
+          ? readAccessor(json, bin, p.indices)
+          : (() => { const a = new Uint32Array(pos.length / 3); for (let i = 0; i < a.length; i++) a[i] = i; return a; })();
+        const part = { pos, idx, sx: new Float32Array(pos.length / 3), sy: new Float32Array(pos.length / 3), sz: new Float32Array(pos.length / 3) };
+        parts.push(part);
+        nV += pos.length / 3; nT += idx.length / 3 | 0;
+        for (let i = 0; i < pos.length; i += 3)
+          for (let a = 0; a < 3; a++) {
+            lo[a] = Math.min(lo[a], pos[i + a]); hi[a] = Math.max(hi[a], pos[i + a]);
+          }
+      }
+    }
+    (node.children || []).forEach(c => walk(json.nodes[c], mat));
+  };
+  const scene = json.scenes[json.scene || 0];
+  (scene.nodes || []).forEach(n => walk(json.nodes[n], null));
+  for (const part of parts)
+    for (let i = 0; i + 2 < part.idx.length; i += 3)
+      tris.push({ p: part, a: part.idx[i] * 3, b: part.idx[i + 1] * 3, c: part.idx[i + 2] * 3 });
+  if (!tris.length) throw new Error(name + ": aucun triangle trouvé");
+  const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  const r = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 || 1;
+  sphere = { c, r };
+  dist = 3.0;
+  document.getElementById("stats").textContent = nV + " sommets · " + nT + " triangles · bbox " +
+    lo.map((v, a) => (hi[a] - v).toFixed(3)).join("×");
+  document.getElementById("statetag").textContent = "GLB chargé";
+  document.getElementById("statetag").className = "tag ok";
+  document.getElementById("viewwrap").style.display = "block";
+}
+
+function norm3(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+
+function draw() {
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!sphere) return;
+  const { c, r } = sphere;
+  const d = dist * r * 4, f = (H / 2) / ((dist * r) * 0.9);
+  const eye = [c[0] + d * Math.cos(pitch) * Math.sin(yaw), c[1] + d * Math.sin(pitch), c[2] + d * Math.cos(pitch) * Math.cos(yaw)];
+  const fwd = norm3([c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]]);
+  const right = norm3(cross(fwd, [0, 1, 0]));
+  const up = cross(right, fwd);
+  for (const part of parts) { // project every vertex once per frame
+    const p = part.pos;
+    for (let i = 0; i < p.length; i += 3) {
+      const vx = p[i] - eye[0], vy = p[i + 1] - eye[1], vz = p[i + 2] - eye[2];
+      const z = vx * fwd[0] + vy * fwd[1] + vz * fwd[2];
+      const x = vx * right[0] + vy * right[1] + vz * right[2];
+      const y = vx * up[0] + vy * up[1] + vz * up[2];
+      part.sx[i / 3] = W / 2 + x * f;
+      part.sy[i / 3] = H / 2 - y * f;
+      part.sz[i / 3] = z;
+    }
+  }
+  const L1 = norm3([0.5, 0.8, 0.3]), L2 = norm3([-0.6, 0.2, -0.5]);
+  for (const t of tris) { // precompute face normal + centroid depth for sorting
+    const p = t.p.pos;
+    const e1 = [p[t.b] - p[t.a], p[t.b + 1] - p[t.a + 1], p[t.b + 2] - p[t.a + 2]];
+    const e2 = [p[t.c] - p[t.a], p[t.c + 1] - p[t.a + 1], p[t.c + 2] - p[t.a + 2]];
+    t.n = norm3(cross(e1, e2));
+    t.z = (t.p.sz[t.a / 3] + t.p.sz[t.b / 3] + t.p.sz[t.c / 3]) / 3;
+  }
+  const order = tris.slice().sort((u, v) => u.z - v.z); // painter: far -> near
+  for (const t of order) {
+    const { p } = t.p, sa = t.a / 3, sb = t.b / 3, sc = t.c / 3;
+    const sh = 0.22 + 0.62 * Math.max(0, -(t.n[0] * L1[0] + t.n[1] * L1[1] + t.n[2] * L1[2]))
+                  + 0.22 * Math.max(0, -(t.n[0] * L2[0] + t.n[1] * L2[1] + t.n[2] * L2[2]));
+    const g = Math.round(88 + 135 * Math.min(1, sh));
+    ctx.beginPath();
+    ctx.moveTo(t.p.sx[sa], t.p.sy[sa]);
+    ctx.lineTo(t.p.sx[sb], t.p.sy[sb]);
+    ctx.lineTo(t.p.sx[sc], t.p.sy[sc]);
+    ctx.closePath();
+    ctx.fillStyle = "rgb(" + (g * 0.85 | 0) + "," + g + "," + (Math.min(255, g + 30) | 0) + ")";
+    ctx.fill();
+    if (wire) { ctx.strokeStyle = "rgba(160,180,220,0.35)"; ctx.lineWidth = 0.5; ctx.stroke(); }
+  }
+  hud.textContent = "tri " + tris.length + " · yaw " + (((yaw * 57.2958) % 360 + 360) % 360).toFixed(0) + "° · pitch " + (pitch * 57.2958).toFixed(0) + "° · zoom " + dist.toFixed(2);
+}
+
+let dragging = false, lx = 0, ly = 0;
+cv.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  yaw += (e.clientX - lx) * 0.01; pitch += (e.clientY - ly) * 0.01;
+  pitch = Math.max(-1.5, Math.min(1.5, pitch));
+  lx = e.clientX; ly = e.clientY;
+});
+cv.addEventListener("pointerup", () => dragging = false);
+cv.addEventListener("wheel", e => { e.preventDefault(); dist = Math.max(1.2, Math.min(20, dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
+cv.addEventListener("dblclick", () => { dist = 3.0; pitch = 0.35; });
+document.getElementById("spinbtn").addEventListener("click", function () {
+  spin = !spin; this.textContent = spin ? "⏸ Pause rotation" : "▶ Reprendre rotation";
+});
+document.getElementById("wirebtn").addEventListener("click", function () {
+  wire = !wire; this.textContent = "🕸 Fil de fer : " + (wire ? "oui" : "non");
+});
+document.getElementById("resetbtn").addEventListener("click", () => { dist = 3.0; pitch = 0.35; yaw = 0.6; });
+
+const drop = document.getElementById("drop"), file = document.getElementById("file");
+drop.addEventListener("click", () => file.click());
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("hover"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("hover"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("hover"); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+file.addEventListener("change", () => { if (file.files[0]) readFile(file.files[0]); });
+function readFile(f) {
+  errs.textContent = "";
+  const rd = new FileReader();
+  rd.onload = () => { try { loadGLB(rd.result, f.name); } catch (e) { errs.textContent = "⚠️ " + e.message; document.getElementById("statetag").textContent = "erreur de lecture"; } };
+  rd.readAsArrayBuffer(f);
+}
+(function loop() { if (spin && !dragging && sphere) yaw += 0.012; draw(); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
