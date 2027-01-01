@@ -17,6 +17,7 @@ from typing import Any, Dict
 from PIL import Image
 
 from core.config import DEFAULT_OUTPUT_DIR
+from core.image_ops import taille_rectangulaire
 from core.photocraft import SessionPhotocraft
 from workflows.base import BaseWorkflow, WorkflowRegistry
 
@@ -30,12 +31,21 @@ _RATIOS = {
 }
 
 
-def _dimensions_cibles(ratio: str, source: Image.Image, cote_long: int | None):
-    """Target (w, h) for the requested aspect, long side `cote_long` (or source's)."""
+def _dimensions_cibles(ratio: str, source: Image.Image, cote_long: int | None,
+                       multiple: int = 0):
+    """Target (w, h) for the requested aspect, long side `cote_long` (or source's).
+
+    With `multiple` > 0, both sides snap to that pixel grid while staying
+    within one step of the exact ratio (patch-grid requirement of the video
+    encoders: Wan/LTX/H3 want multiples of 32 — 16:9 at 832 gives 832x480,
+    not 832x468). Requires a grid-aligned long side when `multiple` is set.
+    """
     if ratio not in _RATIOS:
         raise ValueError(f"unknown ratio '{ratio}' (expected one of {sorted(_RATIOS)})")
     rw, rh = _RATIOS[ratio]
     longueur = cote_long or max(source.size)
+    if multiple and multiple > 0:
+        return taille_rectangulaire((rw, rh), longueur, multiple=multiple)
     if rw >= rh:
         return longueur, max(2, round(longueur * rh / rw))
     return max(2, round(longueur * rw / rh)), longueur
@@ -56,6 +66,9 @@ class PrepaI2VWorkflow(BaseWorkflow):
     PARAMETRES = [
         dict(flags=("--ratio",), default="16:9",
              choices=sorted(_RATIOS), help="Target aspect ratio"),
+        dict(flags=("--align",), type=int, default=0,
+             help="Snap output sides to this pixel grid (e.g. 32 for the "
+                  "Wan/LTX/H3 patch grid) preserving the ratio; 0 = exact ratio"),
     ]
 
     def run(self, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -66,6 +79,9 @@ class PrepaI2VWorkflow(BaseWorkflow):
             )
         ratio = params.get("ratio", "16:9")
         format_sortie = params.get("format_sortie", "png")
+        align = int(params.get("align") or 0)
+        if align < 0 or (align and align < 2):
+            raise ValueError("prepa_i2v: --align must be 0 (off) or a pixel grid >= 2")
         output_dir = params.get("output_dir", DEFAULT_OUTPUT_DIR)
         os.makedirs(output_dir, exist_ok=True)
 
@@ -93,7 +109,7 @@ class PrepaI2VWorkflow(BaseWorkflow):
                                racine_ecriture=Path(output_dir)) as session:
             for image in images:
                 source = Image.open(image)
-                cible_w, cible_h = _dimensions_cibles(ratio, source, cote_long)
+                cible_w, cible_h = _dimensions_cibles(ratio, source, cote_long, multiple=align)
                 # Centered crop rectangle in source pixels, covering the ratio.
                 rapport_cible = cible_w / cible_h
                 if source.width / source.height > rapport_cible:

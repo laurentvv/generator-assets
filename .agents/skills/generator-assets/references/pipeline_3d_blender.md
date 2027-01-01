@@ -170,3 +170,67 @@ seed 42).
 
 Status: concepts recorded 2026-11-26; none promoted to a workflow yet — each needs a validated
 bpy recipe on a real asset before adoption (repo rule).
+
+## 7. Blind visual review before the user verdict (ported from Haoming9527/realistic, MIT — 2026-12-31, /pepites)
+
+Machine step BETWEEN "real renders exist" and "user verdict on the validation HTML page"
+(repo rule 2026-12-31). Tools: `scripts/blind_review.py` (log) + `scripts/blind_ab.py`
+(masked A/B). Both stdlib-only; tests `tests/test_blind_review.py` / `test_blind_ab.py`.
+
+1. **Prepare the packet** — 1 render (`--still`), 2-3 film frames (`--frame N png`,
+   same size) or 2-3 interactive views (`--view N png`, per-view size). The packet
+   strips ALL metadata and pixel-hashes the images; filenames carry nothing.
+   Track the scene/grade files with `--input LABEL FILE`.
+2. **One fresh independent reviewer per round** — spawn a NEW sub-agent (ZCode Agent
+   tool) with ONLY the printed neutral brief and the packet images (A.png/B.png…).
+   No prompt history, no project paths, no prior findings.
+3. **Record the JSON report** — the verdict is derived from three checks per picture
+   (frame / subject / elsewhere, each [photographic|rendered, evidence]); placeholders
+   and conflicts are rejected by the validator. Blind fail → repair, resubmit CHANGED
+   pixels (the log refuses identical or even re-encoded images), fresh reviewer again.
+4. **User verdict stays separate** — on blind pass, show the SAME pixels on the
+   validation page, `ask` then `human accept`/`revise`. `status` exit 0 (approved /
+   accepted) gates delivery and full-film renders.
+5. **Masked A/B for model benches** — `blind_ab.py prepare source/{before,after}` gives
+   an anonymous A/B packet + 6-axis ballot; `report` unmasks and lists per-axis
+   regressions. Use for TTS/music/video before-after verdicts (user judges blind).
+
+Status: TESTED 2026-12-31 (21 tests green), not yet used in a real production — first
+real use with a user verdict promotes the recipe (repo rule).
+
+## 8. Numeric review kit — checks, verify, closeups, loudness, evidence (ported 2026-12-31, /pepites x8)
+
+Numbers instead of adjectives, attached to every produced artifact. All modules
+pytest-covered (512 suite green); validated on a real turntable render the same day.
+
+1. **Self-checks** — `core/checks.py`: each render job appends `{check, pass, detail,
+   values}` rows and writes a sibling `report.json`. `assert_all()` is the gate
+   (ValueError naming failures); "numbers, not adjectives". The blind-review brief
+   consumes "every check in report.json passes" as ground truth (from
+   github.com/dannystuart/sketch-to-3d).
+2. **Frame-sequence verify** — `core/video_verify.py` / `scripts/video_verify.py verify`:
+   motion INSIDE the object mask with an ABSOLUTE floor (mean_step >= 1.0 on top of
+   >=40% moving frames — a dead render passes any purely relative threshold), loop
+   seam <= 1.5x mean step, soft alpha required (>200 partial-alpha px), dual
+   light/dark contact sheet (from github.com/samyost1/3dicon). Exit 1 on any fail.
+3. **Close-up discipline** — `core/closeups.py` / `scripts/closeups.py`: fixed grid of
+   4x zoomed region crops (every junction gets looked at) + labeled moments strip;
+   `closeup_report` flags blank regions (from github.com/wheresryan22/anatomy).
+4. **Loudness + mastering** — `core/loudness.py` / `scripts/loudness.py`: BS.1770-4
+   integrated LUFS + interpolated true peak, ZERO deps (pytest-able without ffmpeg),
+   plus the tanh drive ladder (1.2..4.0): drive rises only when the TP ceiling would
+   be crossed; a sparse mix ships quieter rather than crushed with `sparse=True`
+   naming the cure. Calibration: full-scale 1 kHz stereo sine reads 0.0 LUFS (verified
+   against ffmpeg ebur128 2026-12-31) (from github.com/Nyxera0x/cutaway).
+5. **Provenance** — `core/evidence.py`: tag every parameter measured / estimated /
+   guessed + basis + error; the markdown table lists UNTAGGED records too — "nothing
+   invented hides". Hand it to the blind reviewer with the renders (from
+   github.com/TiElixir/blender-anything).
+6. **Turntable renderer** — `scripts/render_turntable.py`: exact 360 deg orbit of a GLB
+   through headless EEVEE (film transparent, RGBA PNGs), the input contract of the
+   verify/closeups kit. Blender 5.3 gotchas: engine enum `BLENDER_EEVEE` (no _NEXT),
+   `scene.camera` must be assigned, and `blender -b --python` exits 0 EVEN on script
+   tracebacks — the produced-frame count is the real gate.
+
+Status: TESTED 2026-12-31 on a real casque_3d_prop.glb turntable (10/10 checks) and a
+real WAV mastering (−16.0 LUFS on target); user verdict pending on the validation page.

@@ -177,6 +177,7 @@ work.
 | Audio restoration — speech repair (`RE-USE` OpenMDW) or 44.1 kHz music (`--restore-engine apollo`, `-1 dBTP` guard, MIT) | `audio_restaure` | `-w audio_restaure -i track.wav --restore-engine apollo` |
 | Emotional character voice + Godot lip-sync | `tts_dialogue` | `-w tts_dialogue --texte "..." --emotion angry` |
 | SFX sound effect (procedural or AI; optional `--ref-lib` `web-assets` sample; CC0 curated kit: `--sfx-engine kit` + `--sfx-kit-id` or prompt search, placement `.kit.json` sidecar) | `sfx` | `-w sfx "sword swing whoosh"` · `-w sfx --sfx-engine kit --sfx-kit-id data-countup-medium` |
+| Multi-event SFX track from the CC0 kit (sync-point placement, voiceover ducking, rate fit, numpy mixdown) | `sfx_track` | `-w sfx_track --events events.json --voiceover "0.5-5.0"` · inline `--events '[{"sound":"impact-light-firm","moment":1.3}]'` |
 | Seamless loopable sound ambiance | `audio_ambience` | `-w audio_ambience "forest night, wind"` |
 
 **Validated audio recipes**: `music_bg` → `[Instrumental]` (no vocals) for instrumental beds; the
@@ -268,7 +269,7 @@ exists.
 | Question | Where to look |
 | :--- | :--- |
 | Full workflow detail (inputs/outputs/options/examples) | [`references/catalogue_workflows.md`](references/catalogue_workflows.md) |
-| Game-ready 3D standards (budgets, naming, LOD, checklist), Blender/MPFB/BlendKit prerequisites, pitfalls, **§6 IA-mesh finish pipeline (Pixel Match / retopo / prop-sheet concepts from AssetFurnace)** | [`references/pipeline_3d_blender.md`](references/pipeline_3d_blender.md) |
+| Game-ready 3D standards (budgets, naming, LOD, checklist), Blender/MPFB/BlendKit prerequisites, pitfalls, **§6 IA-mesh finish pipeline (Pixel Match / retopo / prop-sheet concepts from AssetFurnace)**, **§7 blind visual review (scripts/blind_review.py + blind_ab.py, ported from Haoming9527/realistic)**, **§8 numeric review kit (checks/video_verify/closeups/loudness/evidence + scripts/render_turntable.py, ported 2026-12-31 /pepites x8)** | [`references/pipeline_3d_blender.md`](references/pipeline_3d_blender.md) |
 | Reference doc, showcases, installation procedures | [`README.md`](../../../README.md) & [`docs/workflows_reference.md`](../../../docs/workflows_reference.md) |
 | MakeHuman clothing/texturing | [`GUIDE_AGENT_IA_HABILLAGE.md`](../../../GUIDE_AGENT_IA_HABILLAGE.md) |
 | Validated stacks & pitfalls per domain | [`docs/MEMORY_BANK.md`](../../../docs/MEMORY_BANK.md) |

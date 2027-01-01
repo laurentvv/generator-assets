@@ -117,6 +117,59 @@ def post_process_asset(
 
 
 # ==============================================================================
+# 1bis. Reference framing: aspect-preserving grid snapping + cover-crop
+#       (ported from microsoft/TRELLIS.3 trellis3/utils/image_utils.py, MIT,
+#        /pepites 2027-01-01)
+# ==============================================================================
+def taille_rectangulaire(
+    taille_source: Tuple[int, int], cote_long: int, multiple: int = 32
+) -> Tuple[int, int]:
+    """
+    Target (width, height) preserving the source aspect, long side `cote_long`,
+    both sides snapped to the `multiple` pixel grid (round-to-nearest, minimum
+    one step). Accepts an aspect-ratio pair as `taille_source` (e.g. (16, 9)):
+    16:9 at 832 gives (832, 480) — the video-encoder grid — instead of 832x468.
+
+    `cote_long` must already be grid-aligned (patch-grid requirement of the
+    sd-cli/Wan/LTX/H3 encoders); Python's round-half-even applies at exact
+    half steps, so both sides stay within one `multiple` of the exact ratio.
+    """
+    if (len(taille_source) != 2 or any(not math.isfinite(v) or v <= 0 for v in taille_source)
+            or multiple <= 0 or int(multiple) != multiple
+            or cote_long < multiple or cote_long % multiple):
+        raise ValueError("Expected positive image dimensions and a patch-aligned longest side")
+    scale = cote_long / max(taille_source)
+    return tuple(max(multiple, int(round(v * scale / multiple)) * multiple) for v in taille_source)
+
+
+def recadrer_couverture(image: Image.Image, taille_cible: Tuple[int, int]) -> Image.Image:
+    """
+    Center cover-crop to `taille_cible` (width, height) without distortion:
+    crops the smallest centered window matching the target aspect, then
+    resamples (LANCZOS). Replaces the hand-rolled crop math duplicated in the
+    miniature / prepa_i2v workflows.
+    """
+    if (len(taille_cible) != 2 or taille_cible[0] <= 0 or taille_cible[1] <= 0
+            or int(taille_cible[0]) != taille_cible[0] or int(taille_cible[1]) != taille_cible[1]):
+        raise ValueError("Cover-crop target must be two positive integers (width, height)")
+    if image.width <= 0 or image.height <= 0:
+        raise ValueError("Cover-crop source image is empty")
+    rapport_cible = taille_cible[0] / taille_cible[1]
+    if image.width / image.height > rapport_cible:
+        largeur_boite = min(image.width, max(1, round(image.height * rapport_cible)))
+        hauteur_boite = image.height
+    else:
+        largeur_boite = image.width
+        hauteur_boite = min(image.height, max(1, round(image.width / rapport_cible)))
+    x = (image.width - largeur_boite) // 2
+    y = (image.height - hauteur_boite) // 2
+    source = image.convert("RGB")
+    return source.crop((x, y, x + largeur_boite, y + hauteur_boite)).resize(
+        (int(taille_cible[0]), int(taille_cible[1])), Image.Resampling.LANCZOS
+    )
+
+
+# ==============================================================================
 # 2. PBR Map Generation for 3D (Normal, Roughness, Height, AO, ORM)
 # ==============================================================================
 def generer_height_map(image: Image.Image) -> Image.Image:

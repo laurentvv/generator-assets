@@ -522,7 +522,15 @@ CADRAGE_INSTRUCTIONS = {
     "angle_front": "front view, centered character sprite",
     "angle_right": "side profile view facing right, centered character sprite",
     "angle_back": "back view, centered character sprite",
-    "angle_left": "side profile view facing left, centered character sprite"
+    "angle_left": "side profile view facing left, centered character sprite",
+    # 3D-input framings (generate -t mesh3d / 3d_detail): one clean reference
+    # image feeding mesh3d / trellis.cpp. Detail wording derived from the
+    # TRELLIS.3 conditioning prompts (microsoft/TRELLIS.3, MIT): shape and
+    # proportions described separately from color, texture and lighting.
+    "mesh3d": "single isolated object, entire silhouette visible with clear "
+              "proportions, neutral plain background, soft even studio light",
+    "3d_detail": "extreme close-up of the same object, sharp surface relief, "
+                 "ridges and seams, consistent soft studio light"
 }
 
 
