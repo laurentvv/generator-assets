@@ -17,6 +17,7 @@ from typing import Any, Dict
 from PIL import Image
 
 from core.config import DEFAULT_OUTPUT_DIR
+from core.image_ops import recadrer_couverture
 from core.photocraft import SessionPhotocraft
 from workflows.base import BaseWorkflow, WorkflowRegistry
 
@@ -71,18 +72,10 @@ class MiniatureWorkflow(BaseWorkflow):
 
         base_sortie = Path(output_dir) / f"{Path(image_entree).stem}_miniature"
 
-        # 1. Geometry + readability band (PIL): center-crop to the target
+        # 1. Geometry + readability band (PIL): cover-crop to the target
         #    aspect, resize, composite the gradient, save a lossless temp.
         source = Image.open(image_entree).convert("RGB")
-        rapport_cible = largeur / hauteur
-        rapport_source = source.width / source.height
-        if rapport_source > rapport_cible:
-            cote = int(source.height * rapport_cible)
-            boite = ((source.width - cote) // 2, 0, (source.width + cote) // 2, source.height)
-        else:
-            cote = int(source.width / rapport_cible)
-            boite = (0, (source.height - cote) // 2, source.width, (source.height + cote) // 2)
-        toile = source.crop(boite).resize((largeur, hauteur), Image.Resampling.LANCZOS)
+        toile = recadrer_couverture(source, (largeur, hauteur))
         if opacite_bande > 0:
             toile = Image.alpha_composite(
                 toile.convert("RGBA"), _bande_degrade(largeur, hauteur, opacite_bande)

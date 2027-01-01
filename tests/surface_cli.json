@@ -12,6 +12,17 @@
  ],
  [
   [
+   "--align"
+  ],
+  "align",
+  "_StoreAction",
+  "0",
+  null,
+  null,
+  "int"
+ ],
+ [
+  [
    "--ambiance"
   ],
   "ambiance",
