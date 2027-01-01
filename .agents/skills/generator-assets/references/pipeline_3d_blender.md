@@ -234,3 +234,60 @@ pytest-covered (512 suite green); validated on a real turntable render the same 
 
 Status: TESTED 2026-12-31 on a real casque_3d_prop.glb turntable (10/10 checks) and a
 real WAV mastering (−16.0 LUFS on target); user verdict pending on the validation page.
+
+## 8. Numeric mesh gate + interactive 3D validation page (ported from toyxyz/Anime-Character-AI-Guide, MIT — 2027-01-01, /pepites)
+
+The source repo couples an agent modelling guide with a Node "Face Lab" engine whose
+check_*.cjs scripts grade mesh invariants numerically ("fold is 1 if any face's area <= 0
+in the front-projected triangles", winding/normals invariants, staged --full matrices) and
+its QA-6 checklist demands multi-angle inspection before any verdict. What was ported:
+
+1. **Numeric mesh gate** — `core/mesh_report.py` / `scripts/mesh_report.py`: stdlib-only GLB
+   parser (magic + chunks + accessors, no node transforms — topology-only metrics) grading
+   checks.py rows: degenerate triangles (repeated index or zero area), **flipped winding**
+   (edge traversed twice the same direction = the numeric cousin of the source "fold"
+   metric), non-manifold edges, duplicated positions (UV splits are legitimate — evidence
+   only by default), islands (vertex-connected components in index space: UV seams split),
+   bbox. Sibling `<glb>.mesh_report.json`, exit 1 on any gate fail. Proven 2027-01-01: a
+   synthetic 2-triangle GLB flips from exit 0 to exit 1 (flipped_edges 1) after reversing
+   ONE triangle; real assets: casque green, marc_novice/pilier fail the strict default
+   islands gate (272/34 — MPFB UV shells + flat-shaded facets; raise `--islands-gate`, the
+   evidence rows stay meaningful). Run it next to `render_turntable.py` before putting an
+   asset on a validation page: turntable = looks right, mesh_report = geometry sane.
+2. **Interactive 3D validation page** — `docs/templates/page_validation_3d.html`: the
+   classic validation-page machinery (localStorage verdicts, note inputs, recap copy with
+   the DOUBLE clipboard fallback) plus an OFFLINE GLB inspector: drag-drop / file picker,
+   local parse (no upload), canvas 2D painter's-algorithm renderer, double-sided by design
+   (openings must be visible from inside), auto-rotate + drag orbit + wheel zoom + wireframe
+   toggle. The user turns the REAL produced GLB under every angle (QA-6 "check from
+   multiple angles") before voting — a complement to the fixed renders of
+   page_validation.html, never a replacement (a still does not verify motion; an
+   interactive viewer does not verify lighting either). Verified 2027-01-01 with real
+   browser clicks: parse identical to the Python gate (10000 verts / 19602 tris), orbit +
+   zoom + wireframe + verdicts + note persistence across reload + recap copy all green.
+   Improvement over the proven template: `saveNote()` now calls `render()` so the note
+   lands in the recap immediately (backportable to page_validation.html on request).
+3. **QA-6 delivery checklist (distilled, ideas not text — source CC BY 4.0, credit toyxyz)**:
+   count geometry at the agreed stage (label base faces vs exported triangles); compare
+   registered silhouette/landmarks through intermediate angles; fix at the FIRST failing
+   stage of a revision and re-run the failing view + the closest previously-passing view;
+   distinguish passed / failed / untested / inapplicable — "a native preview does not verify
+   an exported file" (reopen the export); vertex travel ≠ shape drift (sample both surfaces
+   against each other); a good whole-body average hides one failing quad — keep the worst
+   location visible; shape questions first, materials last ("a wireframe, a mesh count or a
+   list of shader names alone cannot establish final appearance").
+
+Status: TESTED 2027-01-01 — mesh_report on 3 real GLBs + synthetic flip proof (exit codes
+verified), page verified by real browser clicks (parse/render/orbit/wireframe/verdicts/
+note/copy). USER VALIDATED 2027-01-01 ("c validé", chat verdict on the port).
+
+## 9. Bounded doc reader (Sections.json pattern — same source, 2027-01-01)
+
+`scripts/doc_sections.py`: `list <doc>` / `show <doc> "<title prefix>"` / `index <doc>
+--out <file.json>` over any big markdown (MEMORY_BANK...). The source repo hand-maintains
+Sections.json (topic → 1-based inclusive line ranges of Guide.md) so an agent reads only
+"the common sections, the requested topic and the final review" of a 129 KB guide; the
+port GENERATES the index from the headings at each call (can never go stale) and adds the
+reader command. Sections span to the next heading of same-or-higher level (a `##` includes
+its `###`). Use it instead of re-grepping MEMORY_BANK whole when hunting one § entry.
+TESTED 2027-01-01: list/show/index on docs/MEMORY_BANK.md (104 sections), head-pipe safe.
